@@ -1,0 +1,728 @@
+/* ==========================================================================
+   Pulpit: wiele okien, pasek zadań, ekran logowania
+   ========================================================================== */
+
+html, body {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* --------------------------------------------------------------------------
+   Okna aplikacji
+   -------------------------------------------------------------------------- */
+
+.app-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 300px;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+}
+
+.app-window[hidden] { display: none; }
+
+.desktop-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--desktop-bg);
+}
+
+.desktop-boot[hidden] { display: none; }
+.desktop-boot-panel { width: min(340px, calc(100vw - 32px)); }
+.desktop-boot-content { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.desktop-boot-content p { margin: 0; text-align: center; }
+.desktop-boot-progress { width: 100%; height: 16px; }
+
+.app-window > .title-bar {
+  flex-shrink: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-window:not(.maximized) > .title-bar { cursor: move; }
+
+.app-window:not(.active) > .title-bar {
+  background: linear-gradient(90deg, var(--title-bar-bg), var(--title-bar-bg-end));
+  color: var(--title-bar-fg);
+}
+
+.app-window > .window-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.app-window.maximized {
+  position: fixed;
+  inset: 0 0 var(--taskbar-height) 0;
+  left: 0 !important;
+  top: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none;
+  max-height: none;
+}
+
+.app-window.maximized > .title-bar { cursor: default; }
+
+.frame-body {
+  position: relative;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.app-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--window-bg);
+}
+
+/* Warstwa przechwytująca pierwsze kliknięcie w nieaktywne okno z ramką */
+.frame-shield { position: absolute; inset: 0; display: none; }
+.app-window:not(.active) .frame-shield { display: block; }
+
+/* Podczas przeciągania ramki nie mogą przejmować zdarzeń myszy */
+body.dragging, body.dragging * { cursor: move !important; user-select: none; -webkit-user-select: none; }
+body.dragging .app-iframe { pointer-events: none; }
+
+/* --------------------------------------------------------------------------
+   Pasek zadań
+   -------------------------------------------------------------------------- */
+
+.task-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+.task-list .task-button {
+  flex: 0 1 200px;
+  width: auto;
+  min-width: 0;
+}
+
+.start-button svg { width: 18px; height: 18px; }
+
+.start-menu ul[role=menu] {
+  display: block;
+  position: static;
+  border: 0;
+  box-shadow: none;
+  min-width: 0;
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Ekran logowania
+   -------------------------------------------------------------------------- */
+
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--desktop-bg);
+}
+
+.login-screen[hidden] { display: none; }
+
+.login-screen .dialog { width: min(300px, calc(100vw - 24px)); }
+.login-form { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px 16px; }
+.login-form input:not([type=checkbox]) { width: 100%; margin-bottom: 8px; }
+.login-form label.checkbox { margin: 0 0 6px; }
+.login-form .login-notice { margin: 0 0 6px; font-weight: bold; }
+.login-form .dialog-error { margin: 0 0 6px; }
+.login-loading { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }
+.login-progress { width: 100%; }
+.login-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.login-actions button { min-width: 90px; }
+
+@media (max-width: 720px) {
+  .app-window { min-width: 0; }
+  .task-list .task-button { flex-basis: 120px; }
+  .tray { gap: 4px; padding: 0 4px; }
+  .tray-aqi { min-width: 44px; padding: 0 3px; }
+}
+
+
+/* --------------------------------------------------------------------------
+   Ikony pulpitu: siatka, zaznaczenie, ramka
+   -------------------------------------------------------------------------- */
+
+.icon-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+.icon-layer .desktop-icon {
+  position: absolute;
+  width: 80px;
+  min-height: 62px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.icon-layer .desktop-icon.moving { opacity: .55; z-index: 5; }
+
+.desktop-icon.selected .icon-label {
+  background: var(--selection-bg);
+  border-color: var(--selection-inverse);
+  color: var(--selection-fg);
+}
+
+.desktop-icon.selected svg { filter: brightness(.6) sepia(1) hue-rotate(190deg) saturate(4); }
+
+.desktop-icon:focus:not(.selected) .icon-label { background: transparent; border-color: var(--selection-inverse); }
+.desktop-icon:focus:not(.selected) svg { filter: none; }
+
+.desktop-icon.drop-target .icon-label {
+  background: var(--selection-bg);
+  border-color: var(--selection-inverse);
+}
+
+.desktop-icon.drop-target svg { filter: brightness(.6) sepia(1) hue-rotate(190deg) saturate(4); }
+
+.marquee {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  background: rgba(0, 0, 128, .28);
+  border: 1px solid #000080;
+}
+
+body.selecting, body.selecting * { user-select: none; -webkit-user-select: none; }
+
+/* --------------------------------------------------------------------------
+   Uchwyt zmiany rozmiaru okna
+   -------------------------------------------------------------------------- */
+
+.window-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  z-index: 3;
+  cursor: se-resize;
+  touch-action: none;
+  background:
+    linear-gradient(135deg, transparent 0 40%, var(--dark) 40% 48%, transparent 48% 56%, var(--dark) 56% 64%, transparent 64% 72%, var(--dark) 72% 80%, transparent 80%);
+}
+
+.app-window.maximized .window-grip { display: none; }
+body.dragging .window-grip { cursor: se-resize; }
+
+/* --------------------------------------------------------------------------
+   Menu kontekstowe (prawy przycisk) i podmenu
+   -------------------------------------------------------------------------- */
+
+.context-menu {
+  position: fixed;
+  display: block;
+  margin: 0;
+  min-width: 190px;
+  z-index: 400;
+}
+
+.context-menu li.has-sub > ul[role=menu],
+[role=menubar] li.has-sub > ul[role=menu] {
+  display: none;
+  position: absolute;
+  left: 100%;
+  top: -3px;
+  margin: 0;
+}
+
+.context-menu li.has-sub:hover > ul[role=menu],
+.context-menu li.has-sub:focus-within > ul[role=menu] { display: block; }
+
+.context-menu li.has-sub > ul[role=menu].flip { left: auto; right: 100%; }
+
+.context-menu li[data-shortcut]::after { color: inherit; }
+
+/* --------------------------------------------------------------------------
+   Eksplorator (Dysk Google) w stylu Windows 95
+   -------------------------------------------------------------------------- */
+
+.drive-body {
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
+  overflow: hidden !important;
+}
+
+.drive-menubar { flex-shrink: 0; }
+
+.drive-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px;
+  padding: 2px;
+  border-top: 1px solid var(--dark);
+  border-bottom: 1px solid var(--lightest);
+  box-shadow: inset 0 1px 0 var(--lightest), inset 0 -1px 0 var(--dark);
+}
+
+.drive-toolbar .tool {
+  width: 26px;
+  height: 24px;
+  min-width: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.drive-toolbar .tool svg { width: 16px; height: 16px; pointer-events: none; }
+
+.drive-toolbar .tool:not(:disabled):hover {
+  border-color: var(--lightest) var(--dark) var(--dark) var(--lightest);
+}
+
+.drive-toolbar .tool:not(:disabled):active,
+.drive-toolbar .tool[aria-pressed=true] {
+  padding: 0;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  background: repeating-conic-gradient(var(--light) 0 25%, var(--lightest) 0 50%) 0 0 / 2px 2px;
+  box-shadow: none;
+}
+
+.drive-toolbar .tool:disabled svg { filter: grayscale(1); opacity: .45; }
+.drive-toolbar .tool:focus-visible { outline: 1px dotted var(--darkest); outline-offset: -3px; box-shadow: none; }
+
+.tool-sep {
+  width: 2px;
+  height: 20px;
+  margin: 0 4px;
+  border-left: 1px solid var(--dark);
+  border-right: 1px solid var(--lightest);
+}
+
+.drive-address {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 2px;
+}
+
+.drive-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+
+.drive-pane {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px;
+  overflow: auto;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.drive-pane.drop-over { outline: 2px dashed var(--selection-bg); outline-offset: -6px; }
+
+.drive-pane .marquee { z-index: 4; }
+
+.drive-pane.empty { display: block; }
+
+.drive-note { padding: 28px 16px; text-align: center; }
+.drive-note p { margin: 0 0 12px; }
+
+.drive-item { cursor: default; }
+.drive-item .c-name { display: flex; align-items: center; min-width: 0; }
+.drive-item .label {
+  padding: 1px 2px;
+  border: 1px dotted transparent;
+  overflow-wrap: anywhere;
+}
+.drive-item.selected .label {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  border-color: var(--selection-inverse);
+}
+.drive-item.selected svg { filter: brightness(.6) sepia(1) hue-rotate(190deg) saturate(4); }
+.drive-item.drop-target .label {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  border-color: var(--selection-inverse);
+}
+.drive-item.drop-target svg { filter: brightness(.6) sepia(1) hue-rotate(190deg) saturate(4); }
+.drive-item.moving { opacity: .55; z-index: 5; }
+
+.rename-input {
+  width: 100%;
+  min-width: 60px;
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid var(--darkest);
+  background: var(--input-bg);
+  color: var(--input-fg);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Zmiana nazwy ikony na pulpicie */
+.icon-layer .icon-rename {
+  position: absolute;
+  z-index: 7;
+  width: 80px;
+  min-width: 0;
+  box-sizing: border-box;
+  pointer-events: auto;
+  text-align: center;
+}
+
+/* Duże ikony */
+.drive-pane.view-large { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 8px; }
+.view-large .drive-item { width: 84px; padding: 2px; }
+.view-large .c-name { flex-direction: column; gap: 4px; text-align: center; }
+.view-large svg { width: 32px; height: 32px; flex-shrink: 0; }
+.view-large .label {
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.view-large .selected .label { -webkit-line-clamp: unset; }
+
+/* Małe ikony */
+.drive-pane.view-small { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px 8px; }
+.view-small .drive-item { width: 170px; padding: 1px; }
+.view-small .c-name { gap: 4px; }
+.view-small svg, .view-list svg, .view-details svg { width: 16px; height: 16px; flex-shrink: 0; }
+.view-small .label, .view-list .label, .view-details .label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Lista (kolumny) */
+.drive-pane.view-list { display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 1px 12px; overflow-x: auto; overflow-y: hidden; }
+.view-list .drive-item { width: 180px; padding: 1px; }
+.view-list .c-name { gap: 4px; }
+
+/* Szczegóły */
+.drive-pane.view-details { display: block; padding: 0; }
+.drive-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 90px 140px 130px;
+  background: var(--window-bg);
+}
+.drive-head button {
+  min-width: 0;
+  padding: 2px 6px;
+  text-align: left;
+  line-height: 1.2;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.view-details .drive-item {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 90px 140px 130px;
+  padding: 1px 0;
+}
+.view-details .drive-item > span { padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.view-details .c-name { gap: 4px; padding-left: 4px; }
+.view-details .c-size { text-align: right; }
+.view-details .drive-item.selected > span:not(.c-name) { background: var(--selection-bg); color: var(--selection-fg); }
+
+.drive-status {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 3px;
+  padding: 2px 4px;
+  min-height: 18px;
+  border: 1px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+}
+.drive-status span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.drive-status span:first-child { flex-shrink: 0; }
+
+/* --------------------------------------------------------------------------
+   Mój komputer i Kosz
+   -------------------------------------------------------------------------- */
+
+.computer-body,
+.recycle-body { display: flex; flex-direction: column; padding: 2px; overflow: hidden !important; }
+
+.computer-toolbar,
+.recycle-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-bottom: 1px solid var(--dark);
+  box-shadow: 0 1px 0 var(--lightest);
+}
+
+.computer-toolbar button,
+.recycle-toolbar button { min-width: 76px; }
+
+.computer-address {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 2px;
+}
+
+.computer-address div {
+  flex: 1;
+  padding: 2px 5px;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+
+.computer-pane {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow: auto;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+
+.computer-drive {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  border: 1px dotted transparent;
+  box-shadow: none;
+}
+
+.computer-drive:hover,
+.computer-drive:focus-visible { border-color: var(--selection-bg); }
+.computer-drive svg { width: 40px; height: 40px; flex: 0 0 auto; }
+.computer-drive-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.computer-drive-copy > span { color: var(--darker); }
+
+.computer-meter {
+  display: block;
+  width: 100%;
+  height: 18px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  background: var(--window-bg);
+}
+
+.computer-meter::-webkit-progress-bar { background: var(--window-bg); }
+.computer-meter::-webkit-progress-value { background: #000080; }
+.computer-meter::-moz-progress-bar { background: #000080; }
+
+.computer-status,
+.recycle-status {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 3px;
+  padding: 2px 4px;
+  border: 1px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+}
+
+.recycle-head {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(130px, 1.1fr) minmax(140px, 1.4fr) 130px 90px;
+  background: var(--window-bg);
+}
+
+.recycle-head span {
+  padding: 2px 6px;
+  border: 1px solid;
+  border-color: var(--lightest) var(--dark) var(--dark) var(--lightest);
+}
+
+.recycle-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+
+.recycle-item {
+  width: 100%;
+  min-width: 570px;
+  padding: 1px 0;
+  display: grid;
+  grid-template-columns: 22px minmax(108px, 1.1fr) minmax(140px, 1.4fr) 130px 90px;
+  align-items: center;
+  background: transparent;
+  color: var(--window-fg);
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+}
+
+.recycle-item:hover { background: var(--lighter); }
+.recycle-item.selected { background: var(--selection-bg); color: var(--selection-fg); }
+.recycle-item svg { width: 16px; height: 16px; margin-left: 4px; }
+.recycle-item span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 1px 6px; }
+.recycle-item.selected .recycle-name { outline: 1px dotted var(--selection-inverse); }
+.recycle-size { text-align: right; }
+.recycle-empty { padding: 42px 16px; text-align: center; color: var(--dark); }
+.recycle-toolbar .spacer { flex: 1; }
+
+.recycle-settings { min-width: 300px; }
+.recycle-settings label { display: flex; align-items: center; }
+.recycle-settings fieldset { display: grid; gap: 9px; }
+.recycle-days { display: flex; align-items: center; gap: 6px; margin-left: 19px; }
+.recycle-days input { width: 64px; height: 23px; }
+
+/* --------------------------------------------------------------------------
+   Notatnik
+   -------------------------------------------------------------------------- */
+
+.notepad-body { display: flex; flex-direction: column; padding: 0 2px 2px; overflow: hidden !important; }
+.np-menubar { flex-shrink: 0; }
+
+.np-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 2px 3px;
+  resize: none;
+  overflow: auto;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--input-fg);
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+  outline: none;
+}
+
+.np-text.wrap { white-space: pre-wrap; overflow-wrap: break-word; }
+
+/* --------------------------------------------------------------------------
+   Właściwości
+   -------------------------------------------------------------------------- */
+
+.props { min-width: 280px; }
+.props-name { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--dark); box-shadow: 0 1px 0 var(--lightest); }
+.props-table { border-collapse: collapse; width: 100%; }
+.props-table td { padding: 2px 6px 2px 0; vertical-align: top; overflow-wrap: anywhere; }
+.props-table td.k { width: 1%; white-space: nowrap; padding-right: 12px; }
+.props-table tr.sep td { padding: 3px 0; }
+.props-table hr { margin: 0; border: 0; border-top: 1px solid var(--dark); border-bottom: 1px solid var(--lightest); }
+
+/* --------------------------------------------------------------------------
+   Wybór ikony (Zmień ikonę – styl Windows 95 SHELL32.DLL)
+   -------------------------------------------------------------------------- */
+
+.icon-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.icon-picker-file { display: flex; align-items: center; gap: 6px; }
+.icon-picker-file input { flex: 1 1 auto; min-width: 0; }
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 4px;
+  max-height: 196px;
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+  outline: none;
+}
+.icon-choice {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 3px;
+  border: 1px dotted transparent;
+  cursor: default;
+}
+.icon-choice svg { width: 32px; height: 32px; pointer-events: none; }
+.icon-choice:hover:not([aria-selected=true]) { background: var(--lighter); }
+.icon-choice[aria-selected=true] {
+  background: var(--selection-bg);
+  border-color: var(--selection-inverse);
+}
+.icon-picker-caption {
+  min-height: 16px;
+  color: var(--window-fg);
+}
+
+@media (max-width: 720px) {
+  .icon-layer { display: block; overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
+  .icon-layer .desktop-icon {
+    box-sizing: border-box;
+    width: 84px;
+    min-height: 82px;
+    padding: 2px;
+    touch-action: manipulation;
+  }
+  .icon-layer .desktop-icon svg { width: 40px; height: 40px; }
+  .icon-layer .desktop-icon .icon-label {
+    display: block;
+    box-sizing: border-box;
+    max-width: 80px;
+    padding: 2px;
+    line-height: 1.15;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}

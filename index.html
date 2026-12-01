@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="a-btc-url" content="https://susiemay.github.io/B/">
+  <meta name="a-runs-url" content="https://susiemay.github.io/S/">
+  <meta name="a-actions-url" content="https://susiemay.github.io/I/">
+  <!-- Publiczny identyfikator klienta OAuth (Google Cloud Console) dla folderu Dysk Google; instrukcja w README. -->
+  <meta name="a-drive-client-id" content="605923384333-k0c8hqap6lngm6bb7dmlncubka09enhr.apps.googleusercontent.com">
+  <title>Pulpit</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23f00' d='M2 3h5v4H2z'/%3E%3Cpath fill='%230a0' d='M8 3h6v4H8z'/%3E%3Cpath fill='%2300f' d='M2 9h5v4H2z'/%3E%3Cpath fill='%23fc0' d='M8 9h6v4H8z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles/win95.css">
+  <link rel="stylesheet" href="styles/desktop.css">
+  <script src="vendor/supabase.js" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="auth.js" defer></script>
+  <script src="ui95.js" defer></script>
+  <script src="notepad.js" defer></script>
+  <script src="garage.js" defer></script>
+  <script src="drive.js" defer></script>
+  <script src="icons.js" defer></script>
+  <script src="desktop.js" defer></script>
+  <script src="system.js" defer></script>
+</head>
+<body>
+  <!-- Ikony pixel-art (16x16), używane przez <use href="#..."> -->
+  <svg class="sprite" width="0" height="0" aria-hidden="true">
+    <symbol id="ico-coin" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#806000" d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z"/>
+      <path fill="#ffd700" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z"/>
+      <path fill="#ffffa0" d="M4 3h2v1H4zM3 4h1v2H3z"/>
+      <path fill="#806000" fill-rule="evenodd" d="M5 4h5v1h1v2h-1v1h1v1h1v2h-1v1H5zM7 5h3v2H7zM7 8h3v1h1v2H7zM7 2h1v2H7zM9 2h1v2H9zM7 12h1v2H7zM9 12h1v2H9z"/>
+    </symbol>
+    <symbol id="ico-wallet" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 4h13v1h1v9H1z"/>
+      <path fill="#808000" d="M2 5h12v8H2z"/>
+      <path fill="#c0c000" d="M2 5h12v1H2z"/>
+      <path fill="#000" d="M3 2h9v2H3z"/>
+      <path fill="#fff" d="M4 3h7v1H4z"/>
+      <path fill="#000" d="M10 8h5v3h-5z"/>
+      <path fill="#ffd700" d="M11 9h1v1h-1z"/>
+    </symbol>
+    <symbol id="ico-warning" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M7 0h2v2h1v3h1v3h1v3h1v3h1v2H1v-2h1v-3h1V8h1V5h1V2h1V0z"/>
+      <path fill="#ffff00" d="M7 2h2v3h1v3h1v3h1v3H3v-3h1V8h1V5h1V2z"/>
+      <path fill="#000" d="M7 5h2v5H7zM7 11h2v2H7z"/>
+    </symbol>
+    <symbol id="ico-info" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M5 0h6v1h2v1h1v2h1v2h1v4h-1v2h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1v-2H0V6h1V4h1V2h1V1h2z"/>
+      <path fill="#0000ff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2z"/>
+      <path fill="#fff" d="M7 3h2v2H7zM6 6h3v6h1v1H6v-1h1V7H6z"/>
+    </symbol>
+    <symbol id="ico-chart" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#fff" d="M1 1h14v14H1z"/>
+      <path fill="#000" d="M1 1h1v13h13v1H1z"/>
+      <path fill="#000080" d="M3 11h1v-2h2v-3h2v2h2V4h2V2h2v1h-1v2h-2v4H7V7H6v3H4v2H3z"/>
+    </symbol>
+    <symbol id="ico-lock" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M5 1h6v1h1v5h2v9H2V7h2V2h1zM6 3v4h4V3z"/>
+      <path fill="#808080" d="M5 2h6v1H5zM5 3h1v4H5zM10 3h1v4h-1z"/>
+      <path fill="#ffd700" d="M3 8h10v7H3z"/>
+      <path fill="#ffffa0" d="M3 8h10v1H3z"/>
+      <path fill="#806000" d="M3 14h10v1H3zM7 10h2v3H7z"/>
+    </symbol>
+
+    <symbol id="ico-run" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M8 3h3v2h1v1h1v1h1v1h1v4h-1v2H2v-1H1V8h1V5h1V4h3v1h2z"/>
+      <path fill="#fff" d="M9 4h1v1H9zM9 5h2v1H9z"/>
+      <path fill="#e00000" d="M3 5h3v1H3z"/>
+      <path fill="#0050d0" d="M3 6h8v2H3zM2 8h11v3H2z"/>
+      <path fill="#4090ff" d="M3 6h5v1H3z"/>
+      <path fill="#fff" d="M10 6h1v1h-1zM11 7h1v1h-1zM12 8h1v1h-1zM5 7h1v1H5zM5 8h2v1H5zM6 9h4v1H6zM12 9h2v2h-2zM2 11h12v1H2z"/>
+      <path fill="#e00000" d="M2 10h3v1H2zM2 12h3v1H2zM10 12h3v1h-3z"/>
+      <path fill="#c0c0c0" d="M5 12h5v1H5z"/>
+      <path fill="#808080" d="M5 13h1v1H5zM9 13h1v1H9z"/>
+    </symbol>
+
+    <symbol id="ico-actions" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 1h14v14H1z"/>
+      <path fill="#fff" d="M2 2h12v12H2z"/>
+      <path fill="#dfdfdf" d="M2 5h12v1H2zM2 9h12v1H2z"/>
+      <path fill="#808080" d="M2 2h12v1H2zM2 2h1v12H2z"/>
+      <path fill="#000" d="M3 9h3v5H3zM7 7h3v7H7zM11 4h3v10h-3z"/>
+      <path fill="#0050d0" d="M3 10h2v4H3z"/>
+      <path fill="#80c0ff" d="M3 10h1v4H3z"/>
+      <path fill="#e0a000" d="M7 8h2v6H7z"/>
+      <path fill="#ffff80" d="M7 8h1v6H7z"/>
+      <path fill="#00a000" d="M11 5h2v9h-2z"/>
+      <path fill="#80ff80" d="M11 5h1v9h-1z"/>
+      <path fill="#e00000" d="M3 7h2V6h2V4h1V3h2v3H9V5H7v2H5v1H3z"/>
+    </symbol>
+  
+    <symbol id="ico-windows" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 2h6v1h1V2h7v6h-1v1h1v6H8v-1H7v1H1V9h1V8H1z"/>
+      <path fill="#f00" d="M2 3h5v4H2z"/>
+      <path fill="#0a0" d="M8 3h6v4H8z"/>
+      <path fill="#00f" d="M2 9h5v4H2z"/>
+      <path fill="#fc0" d="M8 9h6v4H8z"/>
+      <path fill="#fff" fill-opacity=".6" d="M2 3h5v1H2zM8 3h6v1H8zM2 9h5v1H2zM8 9h6v1H8z"/>
+    </symbol>
+    <symbol id="ico-key" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 2h5v1h1v5H8v1H7v1h2v1h1v1h1v-1h1v1h1v2h-1v1h-2v-1H9v-1H7v-1H6V9H5V8H3V7H2V3h1z"/>
+      <path fill="#ffd700" d="M3 3h5v4H7V6H4V5h3V4H3z"/>
+      <path fill="#806000" d="M7 9h1v1h1v1H7z"/>
+    </symbol>
+    <symbol id="ico-folder" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 3h6v1h1v1h7v10H1z"/>
+      <path fill="#ffd700" d="M2 4h4v1h1v1h7v8H2z"/>
+      <path fill="#ffffa0" d="M2 6h12v1H2z"/>
+      <path fill="#806000" d="M2 13h12v1H2z"/>
+    </symbol>
+    <symbol id="ico-file" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 1h7l3 3v11H3z"/>
+      <path fill="#fff" d="M4 2h5v3h3v9H4z"/>
+      <path fill="#c0c0c0" d="M9 2l3 3H9z"/>
+      <path fill="#808080" d="M5 7h6v1H5zM5 9h6v1H5zM5 11h6v1H5z"/>
+    </symbol>
+    <symbol id="ico-gdrive" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 3h6v1h1v1h7v10H1z"/>
+      <path fill="#ffd700" d="M2 4h4v1h1v1h7v8H2z"/>
+      <path fill="#0a0" d="M8 6L4 13h4z"/>
+      <path fill="#fc0" d="M8 6l4 7H8z"/>
+      <path fill="#00f" d="M5 13h6v1H5z"/>
+    </symbol>
+    <symbol id="ico-txt" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 1h7l3 3v11H3z"/>
+      <path fill="#fff" d="M4 2h5v3h3v9H4z"/>
+      <path fill="#c0c0c0" d="M9 2l3 3H9z"/>
+      <path fill="#000" d="M5 7h6v1H5zM5 9h6v1H5zM5 11h4v1H5z"/>
+    </symbol>
+    <symbol id="ico-notepad" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 2h12v13H2z"/>
+      <path fill="#fff" d="M3 5h10v9H3z"/>
+      <path fill="#008080" d="M3 3h10v2H3z"/>
+      <path fill="#808080" d="M4 1h1v3H4zM7 1h1v3H7zM10 1h1v3h-1z"/>
+      <path fill="#000080" d="M4 7h8v1H4zM4 9h8v1H4zM4 11h6v1H4z"/>
+    </symbol>
+    <symbol id="ico-mycomp" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 1h12v9h-3v1h3v4H2v-4h3v-1H2z"/>
+      <path fill="#c0c0c0" d="M3 2h10v7H3zM3 12h10v2H3z"/>
+      <path fill="#fff" d="M3 2h10v1H3zM3 2h1v7H3zM3 12h10v1H3z"/>
+      <path fill="#008080" d="M4 3h8v5H4z"/>
+      <path fill="#000" d="M4 3h8v1H4zM4 3h1v5H4z"/>
+      <path fill="#808080" d="M6 10h4v1H6zM9 13h3v1H9z"/>
+      <path fill="#00ff00" d="M4 13h1v1H4z"/>
+    </symbol>
+    <symbol id="ico-recycle" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 2h10v2h-1v11H4V4H3zM6 1h4v1H6z"/>
+      <path fill="#c0c0c0" d="M4 3h8v1H4zM5 5h6v9H5z"/>
+      <path fill="#fff" d="M4 3h5v1H4zM5 5h2v9H5z"/>
+      <path fill="#808080" d="M9 5h2v9H9z"/>
+      <path fill="#008000" d="M6 7h2v1H6zM8 8h2v2H9V9H8zM6 10h3v1H6zM6 8h1v2H6z"/>
+    </symbol>
+    <symbol id="ico-net" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 1h8v7H6v1h2v2H1V9h2V8H1zM7 4h8v7h-3v1h2v2H7v-2h2v-1H7zM3 14h10v1H3zM4 11h1v3H4zM10 13h1v1h-1z"/>
+      <path fill="#c0c0c0" d="M2 2h6v5H2zM2 9h5v1H2zM8 5h6v5H8zM8 12h5v1H8z"/>
+      <path fill="#008080" d="M3 3h4v3H3zM9 6h4v3H9z"/>
+      <path fill="#ffd700" d="M3 14h10v1H3z"/>
+    </symbol>
+    <symbol id="ico-globe" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M5 1h6v1h2v2h1v5h-1v2h-2v1H9v2h3v1H4v-1h3v-2H5v-1H3V9H2V4h1V2h2z"/>
+      <path fill="#0050d0" d="M5 2h6v1h2v2h1v3h-1v2h-2v1H5v-1H3V8H2V5h1V3h2z"/>
+      <path fill="#00a000" d="M5 3h3v2h1v2H7v2H5V7H4V4h1zM10 4h2v3h-1v2h-1z"/>
+      <path fill="#80c0ff" d="M4 3h1v1H4zM3 4h1v2H3z"/>
+      <path fill="#c0c0c0" d="M7 12h2v2H7zM5 14h6v1H5z"/>
+    </symbol>
+    <symbol id="ico-briefcase" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M6 2h4v2h5v10H1V4h5z"/>
+      <path fill="#008080" d="M7 3h2v1H7z"/>
+      <path fill="#804000" d="M2 5h12v8H2z"/>
+      <path fill="#c06000" d="M2 5h12v4H2z"/>
+      <path fill="#dfa060" d="M2 5h12v1H2z"/>
+      <path fill="#000" d="M2 9h12v1H2z"/>
+      <path fill="#ffd700" d="M4 8h2v3H4zM10 8h2v3h-2z"/>
+    </symbol>
+    <symbol id="ico-folder-open" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 3h5v1h1v1h7v3h1v6H1z"/>
+      <path fill="#806000" d="M2 4h4v1h1v1h6v2H2z"/>
+      <path fill="#fff" d="M3 6h9v2H3z"/>
+      <path fill="#ffd700" d="M2 8h12v5H2z"/>
+      <path fill="#ffffa0" d="M2 8h12v1H2z"/>
+    </symbol>
+    <symbol id="ico-folder-docs" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 4h4V1h8v4h2v10H1z"/>
+      <path fill="#fff" d="M6 2h6v5H6z"/>
+      <path fill="#000080" d="M7 3h4v1H7zM7 5h4v1H7z"/>
+      <path fill="#806000" d="M2 5h3v2H2z"/>
+      <path fill="#ffd700" d="M2 7h12v7H2z"/>
+      <path fill="#ffffa0" d="M2 7h12v1H2z"/>
+    </symbol>
+    <symbol id="ico-program" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 2h14v12H1z"/>
+      <path fill="#c0c0c0" d="M2 3h12v10H2z"/>
+      <path fill="#000080" d="M2 3h12v3H2z"/>
+      <path fill="#c0c0c0" d="M10 4h1v1h-1zM12 4h1v1h-1z"/>
+      <path fill="#fff" d="M3 7h10v5H3z"/>
+    </symbol>
+    <symbol id="ico-msdos" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 2h14v12H1z"/>
+      <path fill="#000080" d="M2 3h12v2H2z"/>
+      <path fill="#c0c0c0" d="M12 3h2v2h-2zM3 7h2v1H3zM3 8h1v2H3zM3 10h2v1H3zM6 8h1v1H6zM7 9h1v1H7zM6 10h1v1H6zM9 10h2v1H9z"/>
+    </symbol>
+    <symbol id="ico-floppy" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 1h11v1h1v13H2z"/>
+      <path fill="#0000a0" d="M3 2h10v12H3z"/>
+      <path fill="#c0c0c0" d="M5 2h6v5H5z"/>
+      <path fill="#000" d="M8 3h2v3H8z"/>
+      <path fill="#fff" d="M4 9h8v5H4z"/>
+      <path fill="#808080" d="M5 10h6v1H5zM5 12h6v1H5z"/>
+    </symbol>
+    <symbol id="ico-hdd" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 5h14v7H1z"/>
+      <path fill="#c0c0c0" d="M2 6h12v5H2z"/>
+      <path fill="#fff" d="M2 6h12v1H2zM2 6h1v5H2z"/>
+      <path fill="#808080" d="M2 10h12v1H2zM3 8h7v1H3z"/>
+      <path fill="#00ff00" d="M12 8h1v1h-1z"/>
+    </symbol>
+    <symbol id="ico-cdrom" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2z"/>
+      <path fill="#c0c0c0" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+      <path fill="#fff" d="M5 2h3v3H5zM9 11h3v3H9z"/>
+      <path fill="#80ffff" d="M3 5h3v2H3zM10 9h3v2h-3z"/>
+      <path fill="#ffff80" d="M9 3h3v2H9zM4 11h3v2H4z"/>
+      <path fill="#808080" d="M6 6h4v4H6z"/>
+      <path fill="#fff" d="M7 7h2v2H7z"/>
+    </symbol>
+    <symbol id="ico-paint" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 2h14v12H1z"/>
+      <path fill="#fff" d="M2 3h12v10H2z"/>
+      <path fill="#80ffff" d="M3 4h10v6H3z"/>
+      <path fill="#ffd700" d="M10 5h2v2h-2z"/>
+      <path fill="#00a000" d="M3 9h4v1h3V9h3v3H3zM4 8h2v1H4zM10 8h2v1h-2z"/>
+      <path fill="#008000" d="M3 11h10v1H3z"/>
+    </symbol>
+    <symbol id="ico-calc" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 1h10v14H3z"/>
+      <path fill="#808080" d="M4 2h8v12H4z"/>
+      <path fill="#c0c0c0" d="M4 2h8v1H4zM4 2h1v12H4z"/>
+      <path fill="#000" d="M5 3h6v3H5z"/>
+      <path fill="#b7c4a0" d="M5 3h6v2H5z"/>
+      <path fill="#fff" d="M5 7h1v1H5zM7 7h1v1H7zM9 7h1v1H9zM5 9h1v1H5zM7 9h1v1H7zM9 9h1v1H9zM5 11h1v1H5zM7 11h1v1H7zM9 11h1v1H9z"/>
+      <path fill="#e00000" d="M11 7h1v1h-1zM11 9h1v3h-1z"/>
+    </symbol>
+    <symbol id="ico-speaker" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 6h3V5h2V3h2v10H7v-2H5v-1H2z"/>
+      <path fill="#ffd700" d="M3 7h2v2H3zM5 6h2v4H5zM7 4h1v8H7z"/>
+      <path fill="#0000a0" d="M11 5h1v2h1v2h-1v2h-1V9h1V7h-1zM13 3h1v2h1v6h-1v2h-1v-2h1V5h-1z"/>
+    </symbol>
+    <symbol id="ico-mine" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2zM3 3h1v1H3zM12 3h1v1h-1zM3 12h1v1H3zM12 12h1v1h-1z"/>
+      <path fill="#fff" d="M5 5h2v2H5z"/>
+    </symbol>
+    <symbol id="ico-cards" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 1h8v2h4v12H6v-2H2z"/>
+      <path fill="#fff" d="M3 2h6v10H3zM7 4h6v10H7z"/>
+      <path fill="#000" d="M6 3h1v10H6zM7 3h3v1H7zM4 3h1v2H4z"/>
+      <path fill="#e00000" d="M8 7h1v1h1V7h1v2h-1v1H9V9H8zM9 10h1v1H9z"/>
+    </symbol>
+    <symbol id="ico-joystick" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M6 1h4v4H9v4h5v5H2V9h5V5H6z"/>
+      <path fill="#e00000" d="M7 2h2v2H7zM4 10h2v1H4z"/>
+      <path fill="#ff8080" d="M7 2h1v1H7z"/>
+      <path fill="#c0c0c0" d="M7 5h1v4H7z"/>
+      <path fill="#808080" d="M3 10h10v3H3z"/>
+      <path fill="#404040" d="M3 12h10v1H3z"/>
+    </symbol>
+    <symbol id="ico-tools" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 3h6v1h1v1h7v10H1z"/>
+      <path fill="#ffd700" d="M2 4h4v1h1v1h7v8H2z"/>
+      <path fill="#ffffa0" d="M2 6h12v1H2z"/>
+      <path fill="#000" d="M4 7h4v3H7v3H5v-3H4zM9 7h3v2h-1v4H9V9z"/>
+      <path fill="#c0c0c0" d="M5 8h2v5H5z"/>
+      <path fill="#0000a0" d="M10 8h1v4h-1z"/>
+    </symbol>
+    <symbol id="ico-book" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 1h10v13H3zM2 2h1v12H2z"/>
+      <path fill="#800080" d="M4 2h8v10H4z"/>
+      <path fill="#ff80ff" d="M4 2h1v10H4z"/>
+      <path fill="#fff" d="M4 12h8v1H4z"/>
+      <path fill="#ffff00" d="M7 4h3v3H8v1H7V6h2V5H7zM7 9h2v1H7z"/>
+    </symbol>
+    <symbol id="ico-mail" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 3h14v10H1z"/>
+      <path fill="#fff" d="M2 4h12v8H2z"/>
+      <path fill="#808080" d="M2 4h2v1h2v1h4V5h2V4h2v1h-2v1h-2v1H6V6H4V5H2z"/>
+      <path fill="#e00000" d="M11 9h2v2h-2z"/>
+      <path fill="#000080" d="M3 9h5v1H3zM3 11h4v1H3z"/>
+    </symbol>
+    <symbol id="ico-clock-w95" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2z"/>
+      <path fill="#008080" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+      <path fill="#fff" d="M5 3h6v1h1v1h1v6h-1v1h-1v1H5v-1H4v-1H3V5h1V4h1z"/>
+      <path fill="#000" d="M7 4h1v4h3v1H7zM7 3h2v1H7zM7 12h2v1H7zM3 7h1v2H3zM12 7h1v2h-1z"/>
+    </symbol>
+    <symbol id="ico-trophy" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M4 1h8v2h3v4h-3v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H1V3h3z"/>
+      <path fill="#ffd700" d="M5 2h6v6H5zM2 4h2v2H2zM12 4h2v2h-2zM7 9h2v4H7z"/>
+      <path fill="#ffffa0" d="M5 2h2v5H5z"/>
+      <path fill="#806000" d="M9 2h2v6H9zM5 13h6v1H5z"/>
+    </symbol>
+    <symbol id="tb-up" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 7h5v1h1v1h8v7H1z"/>
+      <path fill="#ffd700" d="M2 8h4v1h1v1h7v5H2z"/>
+      <path fill="#000" d="M8 0L12.5 4.5H9.5V8H6.5V4.5H3.5z"/>
+    </symbol>
+    <symbol id="tb-cut" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M3 1h2l8 10v1h-2L3 2zM13 1h-2L3 11v1h2l8-10z"/>
+      <path fill="#808080" d="M2 11h4v4H2zM10 11h4v4h-4z"/>
+      <path fill="#fff" d="M3 12h2v2H3zM11 12h2v2h-2z"/>
+    </symbol>
+    <symbol id="tb-copy" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 1h7v9H2z"/>
+      <path fill="#fff" d="M3 2h5v7H3z"/>
+      <path fill="#000" d="M6 5h8v10H6z"/>
+      <path fill="#fff" d="M7 6h6v8H7z"/>
+      <path fill="#808080" d="M8 8h4v1H8zM8 10h4v1H8zM8 12h4v1H8z"/>
+    </symbol>
+    <symbol id="tb-paste" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 3h9v12H2z"/>
+      <path fill="#c08000" d="M3 4h7v10H3z"/>
+      <path fill="#808080" d="M5 1h3v3H5z"/>
+      <path fill="#000" d="M7 7h8v8H7z"/>
+      <path fill="#fff" d="M8 8h6v6H8z"/>
+    </symbol>
+    <symbol id="tb-delete" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 2h3l3 3 3-3h3v3l-3 3 3 3v3h-3l-3-3-3 3H2v-3l3-3-3-3z"/>
+      <path fill="#f00" d="M3 3h1l4 4 4-4h1v1l-4 4 4 4v1h-1L8 9l-4 4H3v-1l4-4-4-4z"/>
+    </symbol>
+    <symbol id="tb-props" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M2 1h9l3 3v11H2z"/>
+      <path fill="#fff" d="M3 2h7v3h3v9H3z"/>
+      <path fill="#f00" d="M4 8l2 2 4-4v2l-4 4-2-2z"/>
+    </symbol>
+    <symbol id="tb-large" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000" d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/>
+      <path fill="#80c0ff" d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h4v4h-4z"/>
+    </symbol>
+    <symbol id="tb-small" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000080" d="M1 2h3v3H1zM6 2h3v3H6zM11 2h3v3h-3zM1 7h3v3H1zM6 7h3v3H6zM11 7h3v3h-3zM1 12h3v3H1zM6 12h3v3H6z"/>
+    </symbol>
+    <symbol id="tb-list" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000080" d="M1 2h2v2H1zM1 7h2v2H1zM1 12h2v2H1z"/>
+      <path fill="#000" d="M5 3h10v1H5zM5 8h10v1H5zM5 13h10v1H5z"/>
+    </symbol>
+    <symbol id="tb-details" viewBox="0 0 16 16" shape-rendering="crispEdges">
+      <path fill="#000080" d="M1 1h14v3H1z"/>
+      <path fill="#000" d="M1 6h14v1H1zM1 9h14v1H1zM1 12h14v1H1z"/>
+    </symbol>
+  </svg>
+
+  <div class="desktop" id="desktop">
+    <div class="icon-layer" id="icon-layer" role="group" aria-label="Ikony pulpitu">
+      <button class="desktop-icon" type="button" data-open="computer" title="Kliknij dwukrotnie, aby otworzyć">
+        <svg aria-hidden="true"><use href="#ico-mycomp"/></svg>
+        <span class="icon-label">Mój komputer</span>
+      </button>
+      <button class="desktop-icon" type="button" data-open="recycle" title="Kliknij dwukrotnie, aby otworzyć">
+        <svg aria-hidden="true"><use href="#ico-recycle"/></svg>
+        <span class="icon-label">Kosz</span>
+      </button>
+      <button class="desktop-icon" type="button" data-open="btc" title="Kliknij dwukrotnie, aby otworzyć">
+        <svg aria-hidden="true"><use href="#ico-wallet"/></svg>
+        <span class="icon-label">BTC Portfolio</span>
+      </button>
+      <button class="desktop-icon" type="button" data-open="runs" title="Kliknij dwukrotnie, aby otworzyć">
+        <svg aria-hidden="true"><use href="#ico-run"/></svg>
+        <span class="icon-label">Bieganie</span>
+      </button>
+      <button class="desktop-icon" type="button" data-open="actions" title="Kliknij dwukrotnie, aby otworzyć">
+        <svg aria-hidden="true"><use href="#ico-actions"/></svg>
+        <span class="icon-label">Akcje</span>
+      </button>
+      <button class="desktop-icon" type="button" data-open="drive" title="Kliknij dwukrotnie, aby otworzyć">
+        <svg aria-hidden="true"><use href="#ico-gdrive"/></svg>
+        <span class="icon-label">Gdrive</span>
+      </button>
+    </div>
+    <div class="desktop-boot" id="desktop-boot" role="status" aria-live="polite">
+      <section class="window desktop-boot-panel" aria-label="Wznawianie pulpitu">
+        <div class="title-bar"><div class="title-bar-text">Pulpit A</div></div>
+        <div class="window-body desktop-boot-content">
+          <p id="desktop-boot-text">Sprawdzanie sesji…</p>
+          <div class="progress-bar desktop-boot-progress" role="progressbar" aria-label="Wznawianie pulpitu"></div>
+        </div>
+      </section>
+    </div>
+    <section class="window app-window" id="win-btc" data-app="btc" data-title="BTC Portfolio" data-icon="ico-wallet" data-w="1080" aria-labelledby="win-btc-title" hidden>
+      <div class="title-bar">
+        <svg class="title-bar-icon" aria-hidden="true"><use href="#ico-wallet"/></svg>
+        <div class="title-bar-text" id="win-btc-title">BTC Portfolio</div>
+        <div class="title-bar-buttons">
+          <button type="button" data-minimize aria-label="Minimalizuj" title="Minimalizuj"></button>
+          <button type="button" data-maximize aria-label="Maksymalizuj" title="Maksymalizuj"></button>
+          <button type="button" data-close aria-label="Zamknij" title="Zamknij"></button>
+        </div>
+      </div>
+      <div class="window-body frame-body">
+        <iframe class="app-iframe" title="BTC Portfolio" referrerpolicy="no-referrer"></iframe>
+        <div class="frame-shield"></div>
+      </div>
+    </section>
+
+    <section class="window app-window" id="win-runs" data-app="runs" data-title="Bieganie" data-icon="ico-run" data-w="1040" data-h="680" aria-labelledby="win-runs-title" hidden>
+      <div class="title-bar">
+        <svg class="title-bar-icon" aria-hidden="true"><use href="#ico-run"/></svg>
+        <div class="title-bar-text" id="win-runs-title">Bieganie</div>
+        <div class="title-bar-buttons">
+          <button type="button" data-minimize aria-label="Minimalizuj" title="Minimalizuj"></button>
+          <button type="button" data-maximize aria-label="Maksymalizuj" title="Maksymalizuj"></button>
+          <button type="button" data-close aria-label="Zamknij" title="Zamknij"></button>
+        </div>
+      </div>
+      <div class="window-body frame-body">
+        <iframe class="app-iframe" title="Bieganie" referrerpolicy="no-referrer"></iframe>
+        <div class="frame-shield"></div>
+      </div>
+    </section>
+
+    <section class="window app-window" id="win-actions" data-app="actions" data-title="Akcje" data-icon="ico-actions" data-w="1240" data-h="760" aria-labelledby="win-actions-title" hidden>
+      <div class="title-bar">
+        <svg class="title-bar-icon" aria-hidden="true"><use href="#ico-actions"/></svg>
+        <div class="title-bar-text" id="win-actions-title">Akcje</div>
+        <div class="title-bar-buttons">
+          <button type="button" data-minimize aria-label="Minimalizuj" title="Minimalizuj"></button>
+          <button type="button" data-maximize aria-label="Maksymalizuj" title="Maksymalizuj"></button>
+          <button type="button" data-close aria-label="Zamknij" title="Zamknij"></button>
+        </div>
+      </div>
+      <div class="window-body frame-body">
+        <iframe class="app-iframe" title="Akcje" referrerpolicy="no-referrer"></iframe>
+        <div class="frame-shield"></div>
+      </div>
+    </section>
+
+    <section class="window app-window" id="win-drive" data-app="drive" data-title="Dysk Google" data-icon="ico-gdrive" data-w="760" data-h="500" aria-labelledby="win-drive-title" hidden>
+      <div class="title-bar">
+        <svg class="title-bar-icon" aria-hidden="true"><use href="#ico-gdrive"/></svg>
+        <div class="title-bar-text" id="win-drive-title">Dysk Google</div>
+        <div class="title-bar-buttons">
+          <button type="button" data-minimize aria-label="Minimalizuj" title="Minimalizuj"></button>
+          <button type="button" data-maximize aria-label="Maksymalizuj" title="Maksymalizuj"></button>
+          <button type="button" data-close aria-label="Zamknij" title="Zamknij"></button>
+        </div>
+      </div>
+      <div class="window-body drive-body">
+        <ul class="drive-menubar" id="drive-menubar" aria-label="Menu Eksploratora"></ul>
+        <div class="drive-toolbar" role="toolbar" aria-label="Pasek narzędzi">
+          <button type="button" class="tool" data-drive="up" title="Poziom wyżej (Backspace)" aria-label="Poziom wyżej" disabled><svg aria-hidden="true"><use href="#tb-up"/></svg></button>
+          <span class="tool-sep"></span>
+          <button type="button" class="tool" data-drive="cut" title="Wytnij" aria-label="Wytnij" disabled><svg aria-hidden="true"><use href="#tb-cut"/></svg></button>
+          <button type="button" class="tool" data-drive="copy" title="Kopiuj" aria-label="Kopiuj" disabled><svg aria-hidden="true"><use href="#tb-copy"/></svg></button>
+          <button type="button" class="tool" data-drive="paste" title="Wklej" aria-label="Wklej" disabled><svg aria-hidden="true"><use href="#tb-paste"/></svg></button>
+          <span class="tool-sep"></span>
+          <button type="button" class="tool" data-drive="delete" title="Usuń" aria-label="Usuń" disabled><svg aria-hidden="true"><use href="#tb-delete"/></svg></button>
+          <button type="button" class="tool" data-drive="props" title="Właściwości" aria-label="Właściwości" disabled><svg aria-hidden="true"><use href="#tb-props"/></svg></button>
+          <span class="tool-sep"></span>
+          <button type="button" class="tool" data-drive="large" title="Duże ikony" aria-label="Duże ikony" aria-pressed="true" disabled><svg aria-hidden="true"><use href="#tb-large"/></svg></button>
+          <button type="button" class="tool" data-drive="small" title="Małe ikony" aria-label="Małe ikony" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#tb-small"/></svg></button>
+          <button type="button" class="tool" data-drive="list" title="Lista" aria-label="Lista" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#tb-list"/></svg></button>
+          <button type="button" class="tool" data-drive="details" title="Szczegóły" aria-label="Szczegóły" aria-pressed="false" disabled><svg aria-hidden="true"><use href="#tb-details"/></svg></button>
+        </div>
+        <div class="drive-address"><span>Adres</span><div class="drive-path" id="drive-path">Dysk Google</div></div>
+        <div class="drive-pane" id="drive-pane" role="listbox" aria-multiselectable="true" aria-label="Zawartość folderu" tabindex="0"></div>
+        <div class="drive-status"><span id="drive-count"></span><span id="drive-msg"></span></div>
+        <input type="file" id="drive-picker" multiple hidden>
+      </div>
+    </section>
+  </div>
+
+  <div class="taskbar" role="toolbar" aria-label="Pasek zadań">
+    <button type="button" class="start-button" id="start-button" aria-haspopup="true" aria-expanded="false">
+      <svg aria-hidden="true"><use href="#ico-windows"/></svg>Start
+    </button>
+    <div class="task-list" id="task-list"></div>
+    <div class="tray">
+      <span id="tray-led" class="led" title="Status danych"></span>
+      <button id="tray-aqi" class="tray-aqi" type="button" title="Jakość powietrza – pobieranie…" hidden aria-label="Jakość powietrza">
+        <span id="tray-aqi-label">AQI --</span>
+      </button>
+      <span id="tray-clock">--:--</span>
+    </div>
+  </div>
+
+  <div class="window start-menu" id="start-menu" hidden>
+    <div class="start-stripe">Windows<span>95</span></div>
+    <ul role="menu" aria-label="Menu Start">
+      <li role="menuitem" tabindex="-1" data-open="computer"><svg aria-hidden="true"><use href="#ico-mycomp"/></svg>Mój komputer</li>
+      <li role="menuitem" tabindex="-1" data-open="recycle"><svg aria-hidden="true"><use href="#ico-recycle"/></svg>Kosz</li>
+      <li role="separator"></li>
+      <li role="menuitem" tabindex="-1" data-open="btc"><svg aria-hidden="true"><use href="#ico-wallet"/></svg>BTC Portfolio</li>
+      <li role="menuitem" tabindex="-1" data-open="runs"><svg aria-hidden="true"><use href="#ico-run"/></svg>Bieganie</li>
+      <li role="menuitem" tabindex="-1" data-open="actions"><svg aria-hidden="true"><use href="#ico-actions"/></svg>Akcje</li>
+      <li role="menuitem" tabindex="-1" data-open="drive"><svg aria-hidden="true"><use href="#ico-gdrive"/></svg>Gdrive</li>
+      <li role="menuitem" tabindex="-1" data-start="notepad"><svg aria-hidden="true"><use href="#ico-notepad"/></svg>Notatnik</li>
+      <li role="separator"></li>
+      <li role="menuitem" tabindex="-1" data-start="refresh"><svg aria-hidden="true"><use href="#ico-chart"/></svg>Odśwież dane</li>
+      <li role="menuitem" tabindex="-1" data-start="about"><svg aria-hidden="true"><use href="#ico-info"/></svg>O programie…</li>
+      <li role="separator"></li>
+      <li role="menuitem" tabindex="-1" data-start="logout"><svg aria-hidden="true"><use href="#ico-key"/></svg>Wyloguj…</li>
+    </ul>
+  </div>
+
+  <!-- Ekran logowania w stylu Windows 95 -->
+  <div class="login-screen" id="login-screen" hidden>
+    <section class="window dialog active" role="dialog" aria-modal="true" aria-labelledby="login-title">
+      <div class="title-bar">
+        <div class="title-bar-text" id="login-title">Logowanie</div>
+      </div>
+      <form class="window-body login-form" id="login-form" novalidate autocomplete="on">
+        <p id="login-notice" class="login-notice" hidden></p>
+        <div id="login-loading" class="login-loading" hidden>
+          <span id="login-loading-text">Ładowanie pulpitu i Garage…</span>
+          <div class="progress-bar login-progress" role="progressbar" aria-label="Ładowanie pulpitu"></div>
+        </div>
+        <label for="login-user">Użytkownik:</label>
+        <input type="email" id="login-user" name="username" autocomplete="username" spellcheck="false" maxlength="254">
+        <label for="login-pass">Hasło:</label>
+        <input type="password" id="login-pass" name="password" autocomplete="current-password" maxlength="256">
+        <label class="checkbox"><input type="checkbox" id="login-remember"> Zapamiętaj hasło</label>
+        <p class="dialog-error" id="login-error" role="alert" hidden></p>
+        <div class="login-actions">
+          <button type="submit" class="primary" id="login-ok">Zaloguj</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="dialog" hidden>
+    <section class="window dialog active" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="title-bar">
+        <div class="title-bar-text" id="dialog-title">Informacja</div>
+        <div class="title-bar-buttons">
+          <button type="button" data-close aria-label="Zamknij"></button>
+        </div>
+      </div>
+      <form class="window-body" id="dialog-form" novalidate autocomplete="off">
+        <div class="dialog-content">
+          <svg aria-hidden="true"><use id="dialog-icon" href="#ico-info"/></svg>
+          <div id="dialog-body"></div>
+        </div>
+        <p class="dialog-error" id="dialog-error" role="alert" hidden></p>
+        <div class="dialog-busy" id="dialog-busy" hidden>
+          <div class="progress-bar" aria-hidden="true"></div>
+          <span id="dialog-busy-text">Proszę czekać…</span>
+        </div>
+        <div class="dialog-actions" id="dialog-actions"></div>
+      </form>
+    </section>
+  </div>
+</body>
+</html>
