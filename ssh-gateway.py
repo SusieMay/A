@@ -69,11 +69,12 @@ async def bridge(websocket):
     rows = max(5, min(200, int(first.get("rows", 24))))
 
     try:
+        private_key = await asyncio.to_thread(asyncssh.read_private_key, SSH_KEY)
         connection = await asyncssh.connect(
             "127.0.0.1",
             username=SSH_USER,
             config="/dev/null",
-            client_keys=[SSH_KEY],
+            client_keys=[private_key],
             agent_path=None,
             x509_trusted_certs=None,
             x509_trusted_cert_paths=[],

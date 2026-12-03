@@ -23,7 +23,7 @@ sudo -u "$GCP_SSH_USER" python3 -m venv /opt/gcp-ssh/venv
 sudo -u "$GCP_SSH_USER" /opt/gcp-ssh/venv/bin/pip install --disable-pip-version-check asyncssh websockets
 
 SUPABASE_URL="https://swrpjlcnkrkzbwrmezwf.supabase.co"
-SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3cnBqbGNua3JremJ3cm1lendmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1NTA3ODAsImV4cCI6MjA5MzEyNjc4MH0.SLf1LNn2NLmo8l0mldUBukiMnGLR7e_hgdN7X4AwBi8Jk6J3C4Q"
+SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3cnBqbGNua3JremJ3cm1lendmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1NTA3ODAsImV4cCI6MjA5MzEyNjc4MH0.SLf1LNn2NLmo8l0mldUBukiMnGLR7e_hgdN7X4AwDe0"
 GCP_SSH_ALLOWED_EMAIL="kristoflach@gmail.com"
 
 install -m 0755 ssh-gateway.py /opt/gcp-ssh/ssh-gateway.py
@@ -52,6 +52,14 @@ else
 fi
 chown "$GCP_SSH_USER:$GCP_SSH_USER" "$AUTHORIZED_KEYS"
 chmod 0600 "$AUTHORIZED_KEYS"
+
+if ! sudo -u "$GCP_SSH_USER" ssh -F /dev/null -i /etc/gcp-ssh/ssh_key \
+  -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no \
+  127.0.0.1 true; then
+  echo "Błąd: klucz /etc/gcp-ssh/ssh_key nie jest zaakceptowany przez lokalny SSH." >&2
+  echo "Sprawdź: sudo tail -n 50 /var/log/auth.log" >&2
+  exit 1
+fi
 
 systemctl daemon-reload
 systemctl enable --now gcp-ssh.service
