@@ -683,10 +683,30 @@
     if (data.type === 'a-sso-request') {
       var b = auth();
       var password = b && b.isUnlocked() ? b.password() : null;
-      var reply = (session && session.email && password)
-        ? { type: 'a-sso', email: session.email, password: password, remember: b.isRemembered() }
-        : { type: 'a-sso', none: true };
-      try { e.source.postMessage(reply, a.origin); } catch (err) { /* ramka zamknięta */ }
+      var client = b && b.supabaseClient ? b.supabaseClient() : null;
+      if (client && client.auth && client.auth.getSession) {
+        client.auth.getSession().then(function (result) {
+          var stored = result.data && result.data.session;
+          if (stored) {
+            var reply = {
+              type: 'a-sso',
+              accessToken: stored.access_token,
+              refreshToken: stored.refresh_token,
+              remember: b.isRemembered()
+            };
+            try { e.source.postMessage(reply, a.origin); } catch (err) { /* ramka zamknięta */ }
+            return;
+          }
+          var fallback = (session && session.email && password)
+            ? { type: 'a-sso', email: session.email, password: password, remember: b.isRemembered() }
+            : { type: 'a-sso', none: true };
+          try { e.source.postMessage(fallback, a.origin); } catch (err) { /* ramka zamknięta */ }
+        }, function () {
+          try { e.source.postMessage({ type: 'a-sso', none: true }, a.origin); } catch (err) { /* ramka zamknięta */ }
+        });
+      } else {
+        try { e.source.postMessage({ type: 'a-sso', none: true }, a.origin); } catch (err) { /* ramka zamknięta */ }
+      }
     }
   }
 
