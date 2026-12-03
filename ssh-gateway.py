@@ -57,6 +57,9 @@ async def bridge(websocket):
             username=SSH_USER,
             config="/dev/null",
             client_keys=[SSH_KEY],
+            agent_path=None,
+            x509_trusted_certs=None,
+            x509_trusted_cert_paths=[],
             known_hosts=None,
             connect_timeout=10,
         )
