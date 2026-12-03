@@ -5,10 +5,24 @@
   var socket = null;
   var xterm = null;
   var initialized = false;
+  var TOKEN_KEY = 'a.gcp-ssh-token';
 
   function url() {
     var meta = document.querySelector('meta[name="gcp-ssh-url"]');
     return meta && meta.content ? meta.content.trim() : '';
+  }
+
+  function savedToken() {
+    try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (error) { return ''; }
+  }
+
+  function rememberToken(token) {
+    var remember = document.querySelector('#cmd-remember');
+    if (!remember || !remember.checked) {
+      try { sessionStorage.removeItem(TOKEN_KEY); } catch (error) {}
+      return;
+    }
+    try { sessionStorage.setItem(TOKEN_KEY, token); } catch (error) {}
   }
 
   function write(text, color) {
@@ -63,6 +77,7 @@
       var cols = Math.max(20, Math.floor((host.clientWidth - 10) / 9));
       var rows = Math.max(5, Math.floor((host.clientHeight - 10) / 17));
       send({ type: 'auth', token: token, cols: cols, rows: rows });
+      rememberToken(token);
       if (tokenInput) tokenInput.value = '';
     });
     socket.addEventListener('message', function (event) {
@@ -94,6 +109,7 @@
     var host = document.querySelector('#cmd-output');
     var reconnect = document.querySelector('#cmd-reconnect');
     var disconnectButton = document.querySelector('#cmd-disconnect');
+    var tokenInput = document.querySelector('#cmd-token');
     var clear = document.querySelector('#cmd-clear');
     if (!host) return;
 
@@ -105,9 +121,18 @@
       xterm = new window.Terminal({
         cursorBlink: true,
         convertEol: false,
-        fontFamily: '"Courier New", monospace',
-        fontSize: 14,
-        theme: { background: '#000000', foreground: '#c0c0c0', cursor: '#ffffff' }
+        fontFamily: '"Cascadia Mono", "Courier New", monospace',
+        fontSize: 15,
+        lineHeight: 1.25,
+        theme: {
+          background: '#000000',
+          foreground: '#e0e0e0',
+          cursor: '#ffffff',
+          selectionBackground: '#000080'
+        },
+        allowProposedApi: true,
+        scrollback: 5000,
+        tabStopWidth: 8
       });
       xterm.open(host);
       xterm.onData(function (data) { send({ type: 'stdin', data: data }); });
@@ -121,7 +146,8 @@
     if (disconnectButton) disconnectButton.onclick = function () { disconnect('Rozłączono.'); };
     if (clear) clear.onclick = function () { xterm.clear(); xterm.focus(); };
 
-    if (!socket) write('Terminal SSH gotowy. Podaj token i wybierz Połącz.\r\n', '36');
+    if (tokenInput && !tokenInput.value) tokenInput.value = savedToken();
+    if (!socket && tokenInput && tokenInput.value) setTimeout(connect, 0);
   }
 
   window.Cmd = { open: open, init: initWindow };
