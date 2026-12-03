@@ -69,26 +69,13 @@
         var rows = Math.max(5, Math.floor((host.clientHeight - 10) / 17));
         send({ type: 'auth', token: accessToken, cols: cols, rows: rows });
       });
-      var bannerPending = true;
-      var bannerBuffer = '';
       socket.addEventListener('message', function (event) {
       if (typeof event.data !== 'string') return;
       try {
         var message = JSON.parse(event.data);
         if (message.type === 'stdout') {
           var text = String(message.data || '');
-          if (bannerPending) {
-            bannerBuffer += text;
-            var promptMatch = bannerBuffer.match(/[^\r\n]*@[^\r\n]*:[^\r\n]*[$#]\s*/);
-            if (promptMatch) {
-              bannerPending = false;
-              var promptStart = bannerBuffer.indexOf(promptMatch[0]);
-              write(bannerBuffer.slice(promptStart));
-              bannerBuffer = '';
-            }
-          } else {
-            write(text);
-          }
+          write(text);
         }
         else if (message.type === 'error') write('\r\n' + String(message.message || 'Błąd SSH') + '\r\n', '31');
         else if (message.type === 'closed') write('\r\nPołączenie SSH zamknięte.\r\n', '33');
