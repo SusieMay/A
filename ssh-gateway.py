@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import asyncio
 import json
+import os
 import secrets
 
 import asyncssh
@@ -10,7 +11,7 @@ LISTEN_HOST = "127.0.0.1"
 LISTEN_PORT = 8022
 TOKEN_FILE = "/etc/gcp-ssh/token"
 SSH_KEY = "/etc/gcp-ssh/ssh_key"
-SSH_USER = "spyridon"
+SSH_USER = os.environ.get("GCP_SSH_USER", "").strip()
 
 
 def get_token():
