@@ -495,28 +495,6 @@ body.dragging .window-grip { cursor: se-resize; }
   align-items: center;
 }
 
-.cmd-toolbar input[type="password"] {
-  flex: 1;
-  min-width: 120px;
-  height: 22px;
-  box-sizing: border-box;
-}
-
-.cmd-remember {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 11px;
-}
-
-.cmd-remember input {
-  width: 13px;
-  height: 13px;
-  margin: 0;
-}
-
 .cmd-output {
   flex: 1;
   min-height: 0;

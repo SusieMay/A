@@ -9,6 +9,9 @@ Group=__GCP_SSH_USER__
 WorkingDirectory=/opt/gcp-ssh
 Environment=PYTHONUNBUFFERED=1
 Environment=GCP_SSH_USER=__GCP_SSH_USER__
+Environment=SUPABASE_URL=__SUPABASE_URL__
+Environment=SUPABASE_ANON_KEY=__SUPABASE_ANON_KEY__
+Environment=GCP_SSH_ALLOWED_EMAIL=__GCP_SSH_ALLOWED_EMAIL__
 ExecStart=/opt/gcp-ssh/venv/bin/python /opt/gcp-ssh/ssh-gateway.py
 Restart=always
 RestartSec=3

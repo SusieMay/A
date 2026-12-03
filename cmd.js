@@ -5,24 +5,10 @@
   var socket = null;
   var xterm = null;
   var initialized = false;
-  var TOKEN_KEY = 'a.gcp-ssh-token';
 
   function url() {
     var meta = document.querySelector('meta[name="gcp-ssh-url"]');
     return meta && meta.content ? meta.content.trim() : '';
-  }
-
-  function savedToken() {
-    try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (error) { return ''; }
-  }
-
-  function rememberToken(token) {
-    var remember = document.querySelector('#cmd-remember');
-    if (!remember || !remember.checked) {
-      try { sessionStorage.removeItem(TOKEN_KEY); } catch (error) {}
-      return;
-    }
-    try { sessionStorage.setItem(TOKEN_KEY, token); } catch (error) {}
   }
 
   function write(text, color) {
@@ -57,30 +43,34 @@
 
   function connect() {
     var endpoint = url();
-    var tokenInput = document.querySelector('#cmd-token');
-    var token = tokenInput ? tokenInput.value.trim() : '';
     if (!endpoint) {
       write('CMD nie ma skonfigurowanego endpointu WSS /ssh.\r\n', '31');
       return;
     }
-    if (!token) {
-      write('Wpisz token dostępu SSH i kliknij Połącz.\r\n', '33');
-      if (tokenInput) tokenInput.focus();
+
+    var auth = window.AAuth;
+    if (!auth || !auth.supabaseClient) {
+      write('Sesja Supabase nie jest dostępna. Zaloguj się ponownie.\r\n', '31');
       return;
     }
 
     disconnect();
-    write('Łączenie z VM 35.209.202.158…\r\n', '36');
-    socket = new WebSocket(endpoint);
-    socket.addEventListener('open', function () {
-      var host = document.querySelector('#cmd-output');
-      var cols = Math.max(20, Math.floor((host.clientWidth - 10) / 9));
-      var rows = Math.max(5, Math.floor((host.clientHeight - 10) / 17));
-      send({ type: 'auth', token: token, cols: cols, rows: rows });
-      rememberToken(token);
-      if (tokenInput) tokenInput.value = '';
-    });
-    socket.addEventListener('message', function (event) {
+    write('Łączenie z VM przez sesję Supabase…\r\n', '36');
+    auth.supabaseClient().auth.getSession().then(function (result) {
+      var accessToken = result && result.data && result.data.session && result.data.session.access_token;
+      if (!accessToken) {
+        write('\r\nBrak aktywnej sesji Supabase. Zaloguj się ponownie.\r\n', '31');
+        return;
+      }
+
+      socket = new WebSocket(endpoint);
+      socket.addEventListener('open', function () {
+        var host = document.querySelector('#cmd-output');
+        var cols = Math.max(20, Math.floor((host.clientWidth - 10) / 9));
+        var rows = Math.max(5, Math.floor((host.clientHeight - 10) / 17));
+        send({ type: 'auth', token: accessToken, cols: cols, rows: rows });
+      });
+      socket.addEventListener('message', function (event) {
       if (typeof event.data !== 'string') return;
       try {
         var message = JSON.parse(event.data);
@@ -91,11 +81,14 @@
         write(String(event.data));
       }
     });
-    socket.addEventListener('error', function () {
-      write('\r\nBłąd połączenia WSS.\r\n', '31');
-    });
-    socket.addEventListener('close', function () {
-      socket = null;
+      socket.addEventListener('error', function () {
+        write('\r\nBłąd połączenia WSS.\r\n', '31');
+      });
+      socket.addEventListener('close', function () {
+        socket = null;
+      });
+    }).catch(function (error) {
+      write('\r\nNie udało się odczytać sesji Supabase: ' + String(error.message || error) + '\r\n', '31');
     });
   }
 
@@ -109,7 +102,6 @@
     var host = document.querySelector('#cmd-output');
     var reconnect = document.querySelector('#cmd-reconnect');
     var disconnectButton = document.querySelector('#cmd-disconnect');
-    var tokenInput = document.querySelector('#cmd-token');
     var clear = document.querySelector('#cmd-clear');
     if (!host) return;
 
@@ -146,8 +138,7 @@
     if (disconnectButton) disconnectButton.onclick = function () { disconnect('Rozłączono.'); };
     if (clear) clear.onclick = function () { xterm.clear(); xterm.focus(); };
 
-    if (tokenInput && !tokenInput.value) tokenInput.value = savedToken();
-    if (!socket && tokenInput && tokenInput.value) setTimeout(connect, 0);
+    if (!socket) setTimeout(connect, 0);
   }
 
   window.Cmd = { open: open, init: initWindow };

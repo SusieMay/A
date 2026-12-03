@@ -22,8 +22,16 @@ apt-get install -y python3 python3-venv openssh-client
 sudo -u "$GCP_SSH_USER" python3 -m venv /opt/gcp-ssh/venv
 sudo -u "$GCP_SSH_USER" /opt/gcp-ssh/venv/bin/pip install --disable-pip-version-check asyncssh websockets
 
+SUPABASE_URL="https://swrpjlcnkrkzbwrmezwf.supabase.co"
+SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3cnBqbGNua3JremJ3cm1lendmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1NTA3ODAsImV4cCI6MjA5MzEyNjc4MH0.SLf1LNn2NLmo8l0mldUBukiMnGLR7e_hgdN7X4AwBi8Jk6J3C4Q"
+GCP_SSH_ALLOWED_EMAIL="kristoflach@gmail.com"
+
 install -m 0755 ssh-gateway.py /opt/gcp-ssh/ssh-gateway.py
-sed "s/__GCP_SSH_USER__/$GCP_SSH_USER/g" gcp-ssh.service > /etc/systemd/system/gcp-ssh.service
+sed -e "s|__GCP_SSH_USER__|$GCP_SSH_USER|g" \
+    -e "s|__SUPABASE_URL__|$SUPABASE_URL|g" \
+    -e "s|__SUPABASE_ANON_KEY__|$SUPABASE_ANON_KEY|g" \
+    -e "s|__GCP_SSH_ALLOWED_EMAIL__|$GCP_SSH_ALLOWED_EMAIL|g" \
+    gcp-ssh.service > /etc/systemd/system/gcp-ssh.service
 chmod 0644 /etc/systemd/system/gcp-ssh.service
 
 if [ ! -f /etc/gcp-ssh/ssh_key ]; then
@@ -33,12 +41,6 @@ fi
 chown "$GCP_SSH_USER:$GCP_SSH_USER" /etc/gcp-ssh/ssh_key /etc/gcp-ssh/ssh_key.pub
 chmod 0600 /etc/gcp-ssh/ssh_key
 chmod 0644 /etc/gcp-ssh/ssh_key.pub
-
-if [ ! -f /etc/gcp-ssh/token ]; then
-  openssl rand -hex 32 > /etc/gcp-ssh/token
-fi
-chown "$GCP_SSH_USER:$GCP_SSH_USER" /etc/gcp-ssh/token
-chmod 0600 /etc/gcp-ssh/token
 
 ssh_host_key="$(cat /etc/gcp-ssh/ssh_key.pub)"
 AUTHORIZED_KEYS="$GCP_SSH_HOME/.ssh/authorized_keys"
@@ -62,6 +64,3 @@ handle_path /ssh {
     reverse_proxy 127.0.0.1:8022
 }
 CADDY
-
-printf '\nToken WebSocket (wklej go do CMD):\n'
-cat /etc/gcp-ssh/token

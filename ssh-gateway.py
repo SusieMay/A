@@ -2,21 +2,39 @@
 import asyncio
 import json
 import os
-import secrets
+import urllib.error
+import urllib.request
 
 import asyncssh
 import websockets
 
 LISTEN_HOST = "127.0.0.1"
 LISTEN_PORT = 8022
-TOKEN_FILE = "/etc/gcp-ssh/token"
 SSH_KEY = "/etc/gcp-ssh/ssh_key"
 SSH_USER = os.environ.get("GCP_SSH_USER", "").strip()
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
+ALLOWED_EMAIL = os.environ.get("GCP_SSH_ALLOWED_EMAIL", "").strip().lower()
 
 
-def get_token():
-    with open(TOKEN_FILE, "r", encoding="utf-8") as handle:
-        return handle.read().strip()
+def verify_supabase_token(token):
+    if not SUPABASE_URL or not SUPABASE_ANON_KEY:
+        raise RuntimeError("Brak konfiguracji Supabase na serwerze")
+
+    request = urllib.request.Request(
+        SUPABASE_URL + "/auth/v1/user",
+        headers={
+            "Authorization": "Bearer " + token,
+            "apikey": SUPABASE_ANON_KEY,
+        },
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        user = json.loads(response.read().decode("utf-8"))
+
+    email = str(user.get("email", "")).strip().lower()
+    if ALLOWED_EMAIL and email != ALLOWED_EMAIL:
+        raise PermissionError("To konto nie ma dostępu do SSH")
+    return user
 
 
 async def send(websocket, payload):
@@ -37,14 +55,13 @@ async def bridge(websocket):
         return
 
     try:
-        expected = get_token()
-    except Exception:
-        await send(websocket, {"type": "error", "message": "Brak konfiguracji tokenu serwera."})
+        await asyncio.to_thread(verify_supabase_token, str(first.get("token", "")))
+    except urllib.error.HTTPError:
+        await send(websocket, {"type": "error", "message": "Nieprawidłowa lub wygasła sesja Supabase."})
         await websocket.close()
         return
-
-    if not secrets.compare_digest(str(first.get("token", "")), expected):
-        await send(websocket, {"type": "error", "message": "Nieprawidłowy token."})
+    except Exception as exc:
+        await send(websocket, {"type": "error", "message": str(exc)})
         await websocket.close()
         return
 
