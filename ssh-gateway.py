@@ -5,7 +5,6 @@ import os
 import urllib.error
 import urllib.request
 
-import asyncssh
 import websockets
 
 LISTEN_HOST = "127.0.0.1"
@@ -69,22 +68,28 @@ async def bridge(websocket):
     rows = max(5, min(200, int(first.get("rows", 24))))
 
     try:
-        private_key = await asyncio.to_thread(asyncssh.read_private_key, SSH_KEY)
-        connection = await asyncssh.connect(
-            "127.0.0.1",
-            username=SSH_USER,
-            config="/dev/null",
-            client_keys=[private_key],
-            agent_path=None,
-            x509_trusted_certs=None,
-            x509_trusted_cert_paths=[],
-            known_hosts=None,
-            connect_timeout=10,
+        env = os.environ.copy()
+        env["TERM"] = "xterm-256color"
+        process = await asyncio.create_subprocess_exec(
+            "ssh",
+            "-tt",
+            "-F", "/dev/null",
+            "-i", SSH_KEY,
+            "-o", "IdentitiesOnly=yes",
+            "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=no",
+            "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "ConnectTimeout=10",
+            "%s@127.0.0.1" % SSH_USER,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env=env,
         )
-        process = await connection.create_process(
-            term_type="xterm-256color",
-            term_size=(cols, rows),
-        )
+        if process.returncode is not None:
+            raise RuntimeError("proces SSH zakończył się natychmiast")
+        process.stdin.write(("stty rows %d cols %d\n" % (rows, cols)).encode("utf-8"))
+        await process.stdin.drain()
     except Exception as exc:
         await send(websocket, {"type": "error", "message": "Nie udało się połączyć z lokalnym SSH: %s" % exc})
         await websocket.close()
@@ -93,14 +98,14 @@ async def bridge(websocket):
     async def read_ssh():
         try:
             async for data in process.stdout:
-                await send(websocket, {"type": "stdout", "data": data})
+                await send(websocket, {"type": "stdout", "data": data.decode("utf-8", "replace")})
         except Exception:
             pass
 
     async def read_stderr():
         try:
             async for data in process.stderr:
-                await send(websocket, {"type": "stdout", "data": data})
+                await send(websocket, {"type": "stdout", "data": data.decode("utf-8", "replace")})
         except Exception:
             pass
 
@@ -116,20 +121,25 @@ async def bridge(websocket):
 
             kind = message.get("type")
             if kind == "stdin":
-                process.stdin.write(str(message.get("data", "")))
+                process.stdin.write(str(message.get("data", "")).encode("utf-8"))
                 await process.stdin.drain()
             elif kind == "resize":
                 cols = max(20, min(500, int(message.get("cols", cols))))
                 rows = max(5, min(200, int(message.get("rows", rows))))
-                process.change_terminal_size(cols, rows)
+                process.stdin.write(("stty rows %d cols %d\n" % (rows, cols)).encode("utf-8"))
+                await process.stdin.drain()
     except websockets.ConnectionClosed:
         pass
     finally:
         ssh_read.cancel()
         ssh_error.cancel()
-        process.close()
-        connection.close()
-        await connection.wait_closed()
+        if process.returncode is None:
+            process.terminate()
+            try:
+                await asyncio.wait_for(process.wait(), timeout=3)
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
 
 
 async def main():
