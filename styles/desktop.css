@@ -476,6 +476,44 @@ body.dragging .window-grip { cursor: se-resize; }
 .drive-status span:first-child { flex-shrink: 0; }
 
 /* --------------------------------------------------------------------------
+   Terminal SSH
+   -------------------------------------------------------------------------- */
+
+.cmd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px;
+  overflow: hidden;
+}
+
+.cmd-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  align-items: center;
+}
+
+.cmd-toolbar input {
+  flex: 1;
+  min-width: 120px;
+  height: 22px;
+  box-sizing: border-box;
+}
+
+.cmd-output {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+}
+
+.cmd-output .xterm { height: 100%; }
+
+/* --------------------------------------------------------------------------
    Mój komputer i Kosz
    -------------------------------------------------------------------------- */
 

@@ -1,0 +1,21 @@
+[Unit]
+Description=WebSocket to local SSH gateway
+After=network.target ssh.service
+
+[Service]
+Type=simple
+User=spyridon
+Group=spyridon
+WorkingDirectory=/opt/gcp-ssh
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/gcp-ssh/venv/bin/python /opt/gcp-ssh/ssh-gateway.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadOnlyPaths=/etc/gcp-ssh
+
+[Install]
+WantedBy=multi-user.target

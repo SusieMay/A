@@ -1,60 +1,86 @@
-/* Prosty terminal GCP. Łączy się z proxy SSH wskazanym przez GCP_SSH_URL. */
+/* Terminal SSH GCP przez WebSocket→SSH na istniejącej VM. */
 (function () {
   'use strict';
 
   var socket = null;
-  var terminal = null;
-  var input = null;
-  var line = '';
+  var xterm = null;
+  var initialized = false;
 
   function url() {
     var meta = document.querySelector('meta[name="gcp-ssh-url"]');
     return meta && meta.content ? meta.content.trim() : '';
   }
 
-  function append(text, cls) {
-    if (!terminal) return;
-    var span = document.createElement('span');
-    if (cls) span.className = cls;
-    span.textContent = text;
-    terminal.appendChild(span);
-    terminal.scrollTop = terminal.scrollHeight;
+  function write(text, color) {
+    if (!xterm) return;
+    if (color) xterm.write('\u001b[' + color + 'm' + text + '\u001b[0m');
+    else xterm.write(text);
   }
 
-  function clearPrompt() {
-    var prompt = terminal && terminal.querySelector('.cmd-prompt');
-    if (!prompt) return;
-    prompt.textContent = '';
+  function send(payload) {
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
   }
 
-  function writePrompt() {
-    if (!terminal) return;
-    append('gcp@vm:~$ ', 'cmd-prompt');
+  function fit() {
+    if (!xterm) return;
+    var host = document.querySelector('#cmd-output');
+    if (!host) return;
+    var width = Math.max(1, host.clientWidth - 10);
+    var height = Math.max(1, host.clientHeight - 10);
+    var cols = Math.max(20, Math.floor(width / 9));
+    var rows = Math.max(5, Math.floor(height / 17));
+    xterm.resize(cols, rows);
+    send({ type: 'resize', cols: cols, rows: rows });
+  }
+
+  function disconnect(message) {
+    if (socket) {
+      socket.close();
+      socket = null;
+    }
+    if (message) write('\r\n' + message + '\r\n', '33');
   }
 
   function connect() {
     var endpoint = url();
+    var tokenInput = document.querySelector('#cmd-token');
+    var token = tokenInput ? tokenInput.value.trim() : '';
     if (!endpoint) {
-      append('CMD nie ma skonfigurowanego proxy SSH GCP. Dodaj meta name="gcp-ssh-url" wewnątrz index.html.\r\n', 'cmd-error');
-      writePrompt();
+      write('CMD nie ma skonfigurowanego endpointu WSS /ssh.\r\n', '31');
       return;
     }
-    append('Łączenie z GCP VM…\r\n', 'cmd-muted');
+    if (!token) {
+      write('Wpisz token dostępu SSH i kliknij Połącz.\r\n', '33');
+      if (tokenInput) tokenInput.focus();
+      return;
+    }
+
+    disconnect();
+    write('Łączenie z VM 35.209.202.158…\r\n', '36');
     socket = new WebSocket(endpoint);
     socket.addEventListener('open', function () {
-      append('Połączono.\r\n', 'cmd-ok');
-      writePrompt();
+      var host = document.querySelector('#cmd-output');
+      var cols = Math.max(20, Math.floor((host.clientWidth - 10) / 9));
+      var rows = Math.max(5, Math.floor((host.clientHeight - 10) / 17));
+      send({ type: 'auth', token: token, cols: cols, rows: rows });
+      if (tokenInput) tokenInput.value = '';
     });
     socket.addEventListener('message', function (event) {
-      append(String(event.data).replace(/\r/g, ''), '');
+      if (typeof event.data !== 'string') return;
+      try {
+        var message = JSON.parse(event.data);
+        if (message.type === 'stdout') write(String(message.data || ''));
+        else if (message.type === 'error') write('\r\n' + String(message.message || 'Błąd SSH') + '\r\n', '31');
+        else if (message.type === 'closed') write('\r\nPołączenie SSH zamknięte.\r\n', '33');
+      } catch (error) {
+        write(String(event.data));
+      }
     });
     socket.addEventListener('error', function () {
-      append('\r\nBłąd połączenia SSH/WS.\r\n', 'cmd-error');
-      writePrompt();
+      write('\r\nBłąd połączenia WSS.\r\n', '31');
     });
     socket.addEventListener('close', function () {
-      append('\r\nPołączenie zamknięte.\r\n', 'cmd-muted');
-      writePrompt();
+      socket = null;
     });
   }
 
@@ -65,50 +91,37 @@
   }
 
   function initWindow() {
-    terminal = document.querySelector('#cmd-output');
-    input = document.querySelector('#cmd-input');
-    if (!terminal || !input) return;
+    var host = document.querySelector('#cmd-output');
+    var reconnect = document.querySelector('#cmd-reconnect');
+    var disconnectButton = document.querySelector('#cmd-disconnect');
+    var clear = document.querySelector('#cmd-clear');
+    if (!host) return;
 
-    input.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        var command = input.value;
-        input.value = '';
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'stdin', data: command + '\n' }));
-        } else if (command) {
-          append(command + '\r\n', '');
-          append('Brak aktywnego połączenia SSH.\r\n', 'cmd-error');
-          writePrompt();
-        }
+    if (!initialized) {
+      if (!window.Terminal) {
+        host.textContent = 'Nie udało się załadować biblioteki xterm.js.';
         return;
       }
-      if (event.key === 'c' && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        append('^C\r\n', 'cmd-muted');
-        if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'signal', signal: 'SIGINT' }));
-        writePrompt();
-      }
-    });
+      xterm = new window.Terminal({
+        cursorBlink: true,
+        convertEol: false,
+        fontFamily: '"Courier New", monospace',
+        fontSize: 14,
+        theme: { background: '#000000', foreground: '#c0c0c0', cursor: '#ffffff' }
+      });
+      xterm.open(host);
+      xterm.onData(function (data) { send({ type: 'stdin', data: data }); });
+      initialized = true;
+    }
 
-    var reconnect = document.querySelector('#cmd-reconnect');
-    if (reconnect) reconnect.addEventListener('click', function () {
-      if (socket) socket.close();
-      terminal.textContent = '';
-      connect();
-    });
+    setTimeout(fit, 0);
+    window.addEventListener('resize', fit);
 
-    var disconnect = document.querySelector('#cmd-disconnect');
-    if (disconnect) disconnect.addEventListener('click', function () {
-      if (socket) socket.close();
-      socket = null;
-      append('\r\nRozłączono.\r\n', 'cmd-muted');
-    });
+    if (reconnect) reconnect.onclick = connect;
+    if (disconnectButton) disconnectButton.onclick = function () { disconnect('Rozłączono.'); };
+    if (clear) clear.onclick = function () { xterm.clear(); xterm.focus(); };
 
-    var clear = document.querySelector('#cmd-clear');
-    if (clear) clear.addEventListener('click', function () { terminal.textContent = ''; writePrompt(); });
-
-    connect();
+    if (!socket) write('Terminal SSH gotowy. Podaj token i wybierz Połącz.\r\n', '36');
   }
 
   window.Cmd = { open: open, init: initWindow };

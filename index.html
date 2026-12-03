@@ -8,14 +8,16 @@
   <meta name="a-btc-url" content="https://susiemay.github.io/B/">
   <meta name="a-runs-url" content="https://susiemay.github.io/S/">
   <meta name="a-actions-url" content="https://susiemay.github.io/I/">
-  <!-- Konfigurowalny WebSocket→SSH/IAP proxy do VM GCP. -->
-  <meta name="gcp-ssh-url" content="">
+  <!-- Bezpośredni WebSocket→SSH przez Caddy na istniejącej VM GCP. -->
+  <meta name="gcp-ssh-url" content="wss://35.209.202.158.sslip.io/ssh">
   <!-- Publiczny identyfikator klienta OAuth (Google Cloud Console) dla folderu Dysk Google; instrukcja w README. -->
   <meta name="a-drive-client-id" content="605923384333-k0c8hqap6lngm6bb7dmlncubka09enhr.apps.googleusercontent.com">
   <title>Pulpit</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23f00' d='M2 3h5v4H2z'/%3E%3Cpath fill='%230a0' d='M8 3h6v4H8z'/%3E%3Cpath fill='%2300f' d='M2 9h5v4H2z'/%3E%3Cpath fill='%23fc0' d='M8 9h6v4H8z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles/win95.css">
   <link rel="stylesheet" href="styles/desktop.css">
+  <link rel="stylesheet" href="vendor/xterm/xterm.css">
+  <script src="vendor/xterm/xterm.js" defer></script>
   <script src="vendor/supabase.js" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="auth.js" defer></script>
@@ -418,12 +420,12 @@
       </div>
       <div class="window-body cmd-body">
         <div class="cmd-toolbar">
-          <button id="cmd-reconnect" type="button">Połącz ponownie</button>
+          <input id="cmd-token" type="password" autocomplete="off" aria-label="Token dostępu do SSH" placeholder="Token SSH">
+          <button id="cmd-reconnect" type="button">Połącz</button>
           <button id="cmd-disconnect" type="button">Rozłącz</button>
           <button id="cmd-clear" type="button">Wyczyść</button>
         </div>
-        <div id="cmd-output" class="cmd-output" role="log" aria-live="polite"></div>
-        <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" spellcheck="false" aria-label="Pole komendy SSH">
+        <div id="cmd-output" class="cmd-output" role="log" aria-label="Terminal SSH" tabindex="0"></div>
       </div>
     </section>
 
