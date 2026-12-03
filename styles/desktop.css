@@ -482,17 +482,10 @@ body.dragging .window-grip { cursor: se-resize; }
 .cmd-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
   min-height: 0;
   padding: 4px;
   overflow: hidden;
-}
-
-.cmd-toolbar {
-  display: flex;
-  flex-shrink: 0;
-  gap: 4px;
-  align-items: center;
 }
 
 .cmd-output {
@@ -505,7 +498,7 @@ body.dragging .window-grip { cursor: se-resize; }
 }
 
 .cmd-output .xterm { height: 100%; }
-.cmd-output .xterm-screen { padding: 4px; }
+.cmd-output .xterm-screen { padding: 8px; }
 
 /* --------------------------------------------------------------------------
    Mój komputer i Kosz

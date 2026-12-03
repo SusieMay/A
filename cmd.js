@@ -55,7 +55,6 @@
     }
 
     disconnect();
-    write('Łączenie z VM przez sesję Supabase…\r\n', '36');
     auth.supabaseClient().auth.getSession().then(function (result) {
       var accessToken = result && result.data && result.data.session && result.data.session.access_token;
       if (!accessToken) {
@@ -70,11 +69,27 @@
         var rows = Math.max(5, Math.floor((host.clientHeight - 10) / 17));
         send({ type: 'auth', token: accessToken, cols: cols, rows: rows });
       });
+      var bannerPending = true;
+      var bannerBuffer = '';
       socket.addEventListener('message', function (event) {
       if (typeof event.data !== 'string') return;
       try {
         var message = JSON.parse(event.data);
-        if (message.type === 'stdout') write(String(message.data || ''));
+        if (message.type === 'stdout') {
+          var text = String(message.data || '');
+          if (bannerPending) {
+            bannerBuffer += text;
+            var promptMatch = bannerBuffer.match(/[^\r\n]*@[^\r\n]*:[^\r\n]*[$#]\s*/);
+            if (promptMatch) {
+              bannerPending = false;
+              var promptStart = bannerBuffer.indexOf(promptMatch[0]);
+              write(bannerBuffer.slice(promptStart));
+              bannerBuffer = '';
+            }
+          } else {
+            write(text);
+          }
+        }
         else if (message.type === 'error') write('\r\n' + String(message.message || 'Błąd SSH') + '\r\n', '31');
         else if (message.type === 'closed') write('\r\nPołączenie SSH zamknięte.\r\n', '33');
       } catch (error) {
@@ -100,9 +115,6 @@
 
   function initWindow() {
     var host = document.querySelector('#cmd-output');
-    var reconnect = document.querySelector('#cmd-reconnect');
-    var disconnectButton = document.querySelector('#cmd-disconnect');
-    var clear = document.querySelector('#cmd-clear');
     if (!host) return;
 
     if (!initialized) {
@@ -127,16 +139,13 @@
         tabStopWidth: 8
       });
       xterm.open(host);
+      xterm.focus();
       xterm.onData(function (data) { send({ type: 'stdin', data: data }); });
       initialized = true;
     }
 
     setTimeout(fit, 0);
     window.addEventListener('resize', fit);
-
-    if (reconnect) reconnect.onclick = connect;
-    if (disconnectButton) disconnectButton.onclick = function () { disconnect('Rozłączono.'); };
-    if (clear) clear.onclick = function () { xterm.clear(); xterm.focus(); };
 
     if (!socket) setTimeout(connect, 0);
   }
