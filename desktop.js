@@ -75,6 +75,14 @@
     var el = a.el;
     var dw = desktop.clientWidth;
     var dh = desktop.clientHeight;
+    var expanded = a.kind === 'btc' || a.kind === 'runs' || a.kind === 'actions' || a.kind === 'cmd';
+    if (expanded) {
+      el.style.width = Math.max(300, dw - 16) + 'px';
+      el.style.height = Math.max(160, dh - 16) + 'px';
+      el.style.left = '8px';
+      el.style.top = '8px';
+      return;
+    }
     var width = clamp(Number(el.dataset.w) || 900, 300, Math.max(300, dw - 16));
     var n = openedCount % 6;
     var left = clamp(112 + n * 28, 8, Math.max(8, dw - width - 8));
@@ -158,9 +166,10 @@
       a.minimized = false;
       a.el.hidden = false;
       place(a);
-      if (isMobile()) setMaximized(kind, true);
+      if (isMobile() || a.kind === 'btc' || a.kind === 'runs' || a.kind === 'actions' || a.kind === 'cmd') setMaximized(kind, true);
       createTask(a);
       loadFrame(a);
+      if (kind === 'cmd' && window.Cmd) window.Cmd.init();
       openedCount++;
       window.dispatchEvent(new CustomEvent('desktop-app-open', { detail: { kind: kind } }));
     } else if (a.minimized) {
@@ -436,7 +445,7 @@
     switch (item.dataset.start) {
       case 'refresh': refreshAll(); break;
       case 'notepad': if (window.Notepad) window.Notepad.openNew(); break;
-      case 'about': showAbout(); break;
+      case 'cmd': open('cmd'); break;
       case 'logout': confirmLogout(); break;
     }
   }
@@ -847,7 +856,7 @@
   function init() {
     desktop = $('#desktop');
     lockZoom(window);
-    ['btc', 'runs', 'actions', 'drive'].forEach(function (kind) {
+    ['btc', 'runs', 'actions', 'drive', 'cmd'].forEach(function (kind) {
       var el = $('#win-' + kind);
       var frame = $('iframe', el);   // Dysk pozostaje lokalnym narzędziem powłoki.
       if (frame) frame.addEventListener('load', function () { lockZoom(frame.contentWindow); });

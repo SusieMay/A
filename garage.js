@@ -195,6 +195,13 @@
     return blob.size;
   }
 
+  async function copyObject(source, target) {
+    const response = await request('GET', source);
+    const blob = await response.blob();
+    await request('PUT', target, blob, { 'Content-Type': blob.type || 'application/octet-stream' });
+    return blob.size;
+  }
+
   async function collectItemParts(item) {
     if (!item.isFolder) return [item];
     const parts = [item];
@@ -263,6 +270,47 @@
     const expired = loadTrash().filter((item) => Date.parse(item.deletedAt) < cutoff);
     for (const record of expired) await purgeTrashItem(record);
     return expired;
+  }
+
+  async function copyItem(item, parent) {
+    if (!item || !item.id) return false;
+    const base = parent ? parent.replace(/\/$/, '') + '/' : PREFIX;
+    const stamp = Date.now().toString(36);
+    const targetName = item.name.replace(/\//g, '_') + ' - kopia';
+    const target = item.isFolder ? base + targetName + '/' : base + targetName;
+    if (item.isFolder) {
+      await request('PUT', target, new Uint8Array(), { 'Content-Type': 'application/octet-stream' });
+      const children = await collectItemParts(item);
+      for (const child of children) {
+        if (child === item || child.isFolder) continue;
+        const relative = child.id.slice(item.id.length);
+        await copyObject(child.id, target + relative);
+      }
+    } else {
+      await copyObject(item.id, target);
+    }
+    await refreshDesktop(PREFIX);
+    return true;
+  }
+
+  async function moveItem(item, parent) {
+    if (!item || !item.id) return false;
+    const base = parent ? parent.replace(/\/$/, '') + '/' : PREFIX;
+    const target = item.isFolder ? base + item.name.replace(/\//g, '_') + '/' : base + item.name.replace(/\//g, '_');
+    if (item.isFolder) {
+      await request('PUT', target, new Uint8Array(), { 'Content-Type': 'application/octet-stream' });
+      const children = await collectItemParts(item);
+      for (const child of children) {
+        if (child === item || child.isFolder) continue;
+        const relative = child.id.slice(item.id.length);
+        await moveObject(child.id, target + relative);
+      }
+      await request('DELETE', item.id);
+    } else {
+      await moveObject(item.id, target);
+    }
+    await refreshDesktop(PREFIX);
+    return true;
   }
 
   async function renameItem(item, name) {
@@ -396,6 +444,8 @@
     readText,
     saveText,
     createText,
+    copyItem,
+    moveItem,
     removeItem,
     renameItem,
     trashItems: loadTrash,

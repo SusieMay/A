@@ -8,6 +8,8 @@
   <meta name="a-btc-url" content="https://susiemay.github.io/B/">
   <meta name="a-runs-url" content="https://susiemay.github.io/S/">
   <meta name="a-actions-url" content="https://susiemay.github.io/I/">
+  <!-- Konfigurowalny WebSocket→SSH/IAP proxy do VM GCP. -->
+  <meta name="gcp-ssh-url" content="">
   <!-- Publiczny identyfikator klienta OAuth (Google Cloud Console) dla folderu Dysk Google; instrukcja w README. -->
   <meta name="a-drive-client-id" content="605923384333-k0c8hqap6lngm6bb7dmlncubka09enhr.apps.googleusercontent.com">
   <title>Pulpit</title>
@@ -22,6 +24,7 @@
   <script src="garage.js" defer></script>
   <script src="drive.js" defer></script>
   <script src="icons.js" defer></script>
+  <script src="cmd.js" defer></script>
   <script src="desktop.js" defer></script>
   <script src="system.js" defer></script>
 </head>
@@ -403,6 +406,27 @@
       </div>
     </section>
 
+    <section class="window app-window" id="win-cmd" data-app="cmd" data-title="CMD – GCP" data-icon="ico-msdos" data-w="880" data-h="520" aria-labelledby="win-cmd-title" hidden>
+      <div class="title-bar">
+        <svg class="title-bar-icon" aria-hidden="true"><use href="#ico-msdos"/></svg>
+        <div class="title-bar-text" id="win-cmd-title">CMD – GCP VM</div>
+        <div class="title-bar-buttons">
+          <button type="button" data-minimize aria-label="Minimalizuj" title="Minimalizuj"></button>
+          <button type="button" data-maximize aria-label="Maksymalizuj" title="Maksymalizuj"></button>
+          <button type="button" data-close aria-label="Zamknij" title="Zamknij"></button>
+        </div>
+      </div>
+      <div class="window-body cmd-body">
+        <div class="cmd-toolbar">
+          <button id="cmd-reconnect" type="button">Połącz ponownie</button>
+          <button id="cmd-disconnect" type="button">Rozłącz</button>
+          <button id="cmd-clear" type="button">Wyczyść</button>
+        </div>
+        <div id="cmd-output" class="cmd-output" role="log" aria-live="polite"></div>
+        <input id="cmd-input" class="cmd-input" type="text" autocomplete="off" spellcheck="false" aria-label="Pole komendy SSH">
+      </div>
+    </section>
+
     <section class="window app-window" id="win-runs" data-app="runs" data-title="Bieganie" data-icon="ico-run" data-w="1040" data-h="680" aria-labelledby="win-runs-title" hidden>
       <div class="title-bar">
         <svg class="title-bar-icon" aria-hidden="true"><use href="#ico-run"/></svg>
@@ -495,9 +519,9 @@
       <li role="menuitem" tabindex="-1" data-open="actions"><svg aria-hidden="true"><use href="#ico-actions"/></svg>Akcje</li>
       <li role="menuitem" tabindex="-1" data-open="drive"><svg aria-hidden="true"><use href="#ico-gdrive"/></svg>Gdrive</li>
       <li role="menuitem" tabindex="-1" data-start="notepad"><svg aria-hidden="true"><use href="#ico-notepad"/></svg>Notatnik</li>
+      <li role="menuitem" tabindex="-1" data-start="cmd"><svg aria-hidden="true"><use href="#ico-msdos"/></svg>CMD</li>
       <li role="separator"></li>
       <li role="menuitem" tabindex="-1" data-start="refresh"><svg aria-hidden="true"><use href="#ico-chart"/></svg>Odśwież dane</li>
-      <li role="menuitem" tabindex="-1" data-start="about"><svg aria-hidden="true"><use href="#ico-info"/></svg>O programie…</li>
       <li role="separator"></li>
       <li role="menuitem" tabindex="-1" data-start="logout"><svg aria-hidden="true"><use href="#ico-key"/></svg>Wyloguj…</li>
     </ul>

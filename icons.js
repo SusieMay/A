@@ -26,6 +26,7 @@
   var garageReady = false;
   var resolveGarageReady;
   var garageReadyPromise = new Promise(function (resolve) { resolveGarageReady = resolve; });
+  var desktopClipboard = null;
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function keyOf(icon) { return icon.dataset.key; }
@@ -745,6 +746,40 @@
     });
   }
 
+  function copySelected(mode) {
+    if (!selected.size) return;
+    var keys = Array.from(selected).map(keyOf);
+    desktopClipboard = { mode: mode, keys: keys, items: selectedItems().map(function (item) { return item ? Object.assign({}, item) : null; }).filter(Boolean) };
+    icons.forEach(function (icon) { icon.classList.remove('cut'); });
+    if (mode === 'cut') Array.from(selected).forEach(function (icon) { icon.classList.add('cut'); });
+    var text = Array.from(selected).map(labelOf).join('\n');
+    if (text && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function () {});
+  }
+
+  function pasteDesktop() {
+    if (desktopClipboard && desktopClipboard.items) {
+      var G = window.Garage;
+      if (!G) return;
+      var mode = desktopClipboard.mode;
+      var operations = desktopClipboard.items.map(function (item) {
+        return mode === 'cut' && G.moveItem ? G.moveItem(item, 'pulpit/') : G.copyItem ? G.copyItem(item, 'pulpit/') : Promise.resolve();
+      });
+      desktopClipboard = null;
+      Promise.all(operations).then(function () { icons.forEach(function (icon) { icon.classList.remove('cut'); }); });
+      return;
+    }
+    if (!navigator.clipboard || !navigator.clipboard.readText) return;
+    navigator.clipboard.readText().then(function (text) {
+      if (!text) return;
+      var G = window.Garage;
+      if (!G || !G.createText) return;
+      var name = 'Wklejony tekst.txt';
+      G.createText(name, text, 'pulpit/').then(function (item) {
+        if (item) window.dispatchEvent(new CustomEvent('garage-desktop-refresh'));
+      });
+    }).catch(function () {});
+  }
+
   function newMenu(targetCell) {
     var G = window.Garage;
     if (!G) return [{ label: 'Dokument tekstowy', run: function () { if (window.Notepad) window.Notepad.openNew(); } }];
@@ -778,6 +813,10 @@
         menu.push({ label: 'Zmień ikonę…', disabled: !single, run: function () { changeIcon(icon); } });
       }
       menu.push('-');
+      menu.push({ label: 'Wytnij', shortcut: 'Ctrl+X', disabled: !single && !item, run: function () { copySelected('cut'); } });
+      menu.push({ label: 'Kopiuj', shortcut: 'Ctrl+C', disabled: !single && !item, run: function () { copySelected('copy'); } });
+      menu.push({ label: 'Wklej', shortcut: 'Ctrl+V', disabled: !desktopClipboard, run: pasteDesktop });
+      menu.push('-');
       menu.push({ label: 'Właściwości', disabled: !single && !item, run: function () { showProperties(icon); } });
       window.UI95.contextMenu(e.clientX, e.clientY, menu);
       return;
@@ -786,6 +825,10 @@
     selected = new Set();
     renderSelection();
     window.UI95.contextMenu(e.clientX, e.clientY, [
+      { label: 'Kopiuj', shortcut: 'Ctrl+C', disabled: !selected.size, run: function () { copySelected('copy'); } },
+      { label: 'Wytnij', shortcut: 'Ctrl+X', disabled: !selected.size, run: function () { copySelected('cut'); } },
+      { label: 'Wklej', shortcut: 'Ctrl+V', disabled: !desktopClipboard, run: pasteDesktop },
+      '-',
       { label: 'Uporządkuj ikony', run: arrange },
       { label: 'Odśwież', run: function () { if (D && D.refreshAll) D.refreshAll(); } },
       '-',
@@ -835,6 +878,16 @@
     desktop.addEventListener('dragover', onDesktopDrag);
     desktop.addEventListener('dragleave', function (e) { if (!desktop.contains(e.relatedTarget)) clearDropTarget(); });
     desktop.addEventListener('drop', onDesktopDrop);
+    document.addEventListener('keydown', function (e) {
+      var target = e.target;
+      var editable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (editable || (target && target.closest && target.closest('.window'))) return;
+      var ctrl = e.ctrlKey || e.metaKey;
+      var k = e.key.toLowerCase();
+      if (ctrl && k === 'c') { e.preventDefault(); copySelected('copy'); }
+      else if (ctrl && k === 'x') { e.preventDefault(); copySelected('cut'); }
+      else if (ctrl && k === 'v') { e.preventDefault(); pasteDesktop(); }
+    });
     window.addEventListener('resize', function () {
       var nextMode = layoutMode();
       if (nextMode !== activeLayoutMode) {

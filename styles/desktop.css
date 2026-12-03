@@ -177,6 +177,7 @@ body.dragging .app-iframe { pointer-events: none; }
 }
 
 .icon-layer .desktop-icon.moving { opacity: .55; z-index: 5; }
+.icon-layer .desktop-icon.cut { opacity: .55; }
 
 .desktop-icon.selected .icon-label {
   background: var(--selection-bg);
