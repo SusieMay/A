@@ -55,6 +55,7 @@ async def bridge(websocket):
         connection = await asyncssh.connect(
             "127.0.0.1",
             username=SSH_USER,
+            config=(),
             client_keys=[SSH_KEY],
             known_hosts=None,
             connect_timeout=10,
