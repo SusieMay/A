@@ -606,7 +606,7 @@
     var D = drive();
     var item = itemOf(icon);
     if (item && item.garage && window.Garage) {
-      if (item.isFolder) window.Garage.openFolder(item).catch(showGarageError);
+      if (item.isFolder) window.FolderWindow.open(item);
       else if (window.ImageViewer && window.ImageViewer.isImage(item.name)) window.ImageViewer.openGarage(item);
       else if (window.Notepad) window.Notepad.openGarage(item);
       return;
@@ -837,10 +837,7 @@
     var clickCell = cellAt(e.clientX, e.clientY);
     selected = new Set();
     renderSelection();
-    var up = (window.Garage && window.Garage.canGoUp && window.Garage.canGoUp())
-      ? [{ label: 'Wyżej', run: function () { window.Garage.goUp().catch(showGarageError); } }, '-']
-      : [];
-    window.UI95.contextMenu(e.clientX, e.clientY, up.concat([
+    window.UI95.contextMenu(e.clientX, e.clientY, ([
       { label: 'Kopiuj', shortcut: 'Ctrl+C', disabled: !selected.size, run: function () { copySelected('copy'); } },
       { label: 'Wytnij', shortcut: 'Ctrl+X', disabled: !selected.size, run: function () { copySelected('cut'); } },
       { label: 'Wklej', shortcut: 'Ctrl+V', disabled: !desktopClipboard, run: pasteDesktop },

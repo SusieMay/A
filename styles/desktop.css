@@ -773,3 +773,36 @@ body.dragging .window-grip { cursor: se-resize; }
     overflow-wrap: anywhere;
   }
 }
+.folder-body { display: flex; flex-direction: column; height: 100%; }
+.folder-toolbar { display: flex; gap: 4px; flex-shrink: 0; }
+.folder-toolbar button { min-width: 76px; }
+.folder-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  background: var(--input-bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--lightest) var(--lightest) var(--dark);
+  box-shadow: inset 1px 1px 0 var(--darkest), inset -1px -1px 0 var(--light);
+}
+.folder-item {
+  width: 84px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  min-width: 0;
+  text-align: center;
+}
+.folder-item svg { width: 32px; height: 32px; }
+.folder-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.folder-item.selected span { background: var(--selection-bg); color: var(--selection-fg); }
