@@ -290,7 +290,6 @@
     apps[kind] = a;
     desktop.appendChild(el);
     wireDrag(a);
-    if (opts.resizable) wireResize(a);
     return a;
   }
 
@@ -329,6 +328,7 @@
 
   function wireDrag(a) {
     var bar = $('.title-bar', a.el);
+    wireResize(a);
 
     bar.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.target.closest('button')) return;
