@@ -607,6 +607,7 @@
     var item = itemOf(icon);
     if (item && item.garage && window.Garage) {
       if (item.isFolder) window.Garage.openFolder(item).catch(showGarageError);
+      else if (window.ImageViewer && window.ImageViewer.isImage(item.name)) window.ImageViewer.openGarage(item);
       else if (window.Notepad) window.Notepad.openGarage(item);
       return;
     }

@@ -154,6 +154,11 @@
     return response.text();
   }
 
+  async function readBlob(id) {
+    const response = await request('GET', id);
+    return response.blob();
+  }
+
   async function saveText(id, text) {
     await request('PUT', id, new Blob([text], { type: 'text/plain' }), { 'Content-Type': 'text/plain; charset=UTF-8' });
     await refreshDesktop(PREFIX);
@@ -472,6 +477,7 @@
     createFolder,
     uploadFile,
     readText,
+    readBlob,
     saveText,
     createText,
     copyItem,
