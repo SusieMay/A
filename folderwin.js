@@ -374,7 +374,7 @@
 
     st.reload = reload;
     wins.add(st);
-    D.register(kind, el, { title: nameOf(startId), icon: 'ico-folder-open', onClosed: function () { wins.delete(st); } });
+    D.register(kind, el, { title: nameOf(startId), icon: 'ico-folder-open', resizable: true, onClosed: function () { wins.delete(st); } });
     D.open(kind).then(function (ok) { if (ok) go(startId); else D.requestClose(kind); });
     return st;
   }

@@ -290,6 +290,7 @@
     apps[kind] = a;
     desktop.appendChild(el);
     wireDrag(a);
+    if (opts.resizable) wireResize(a);
     return a;
   }
 
@@ -377,6 +378,47 @@
     $('[data-minimize]', a.el).addEventListener('click', function () { minimize(a.kind); });
     $('[data-maximize]', a.el).addEventListener('click', function () { toggleMaximize(a.kind); });
     $('[data-close]', a.el).addEventListener('click', function () { requestClose(a.kind); });
+  }
+
+  /* Uchwyt w prawym dolnym rogu zmienia rozmiar okna (minimum 300x200). */
+  function wireResize(a) {
+    var grip = document.createElement('div');
+    grip.className = 'window-grip';
+    a.el.appendChild(grip);
+    grip.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || a.el.classList.contains('maximized')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      focus(a.kind);
+      var startX = e.clientX;
+      var startY = e.clientY;
+      var w0 = a.el.offsetWidth;
+      var h0 = a.el.offsetHeight;
+      var left = parseFloat(a.el.style.left) || 0;
+      var top = parseFloat(a.el.style.top) || 0;
+      var pointer = e.pointerId;
+      try { grip.setPointerCapture(pointer); } catch (err) { /* stare przeglądarki */ }
+      document.body.classList.add('dragging');
+
+      function move(ev) {
+        if (ev.pointerId !== pointer) return;
+        a.el.style.width = clamp(w0 + ev.clientX - startX, 300, Math.max(300, desktop.clientWidth - left)) + 'px';
+        a.el.style.height = clamp(h0 + ev.clientY - startY, 200, Math.max(200, desktop.clientHeight - top)) + 'px';
+      }
+
+      function end(ev) {
+        if (ev.pointerId !== pointer) return;
+        document.body.classList.remove('dragging');
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', end);
+        grip.removeEventListener('pointercancel', end);
+        try { grip.releasePointerCapture(pointer); } catch (err) { /* j.w. */ }
+      }
+
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', end);
+      grip.addEventListener('pointercancel', end);
+    });
   }
 
   /* Okno wypada poza ekran po zmianie rozmiaru przeglądarki – przywróć je w zasięg. */
