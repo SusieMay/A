@@ -12,6 +12,9 @@
 
   var IDLE_MS = 15 * 60 * 1000;
   var USER_KEY = 'a.user';
+  var WIN_POS_KEY = 'a.win.pos';
+  var DEFAULT_W = 900;
+  var DEFAULT_H = 600;
   var CHILD_KEY_RE = /^(spyridon|invest)\.auth/;
   var MOBILE_MQ = '(max-width: 720px)';
 
@@ -71,26 +74,42 @@
 
   function isMobile() { return window.matchMedia(MOBILE_MQ).matches; }
 
+  /* Zapamiętane położenia okien (tylko aplikacje wbudowane, nie notatniki). */
+  function loadWinPos() {
+    try { return JSON.parse(localStorage.getItem(WIN_POS_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function saveWinPos(kind, x, y) {
+    var a = apps[kind];
+    if (!a || a.dynamic || !isFinite(x) || !isFinite(y)) return;
+    var all = loadWinPos();
+    all[kind] = { x: Math.round(x), y: Math.round(y) };
+    try { localStorage.setItem(WIN_POS_KEY, JSON.stringify(all)); } catch (e) { /* magazyn niedostępny */ }
+  }
+
+  /* Każde okno ma stały rozmiar (data-w / data-h). Położenie wraca do miejsca, w którym zostało zamknięte. */
   function place(a) {
     var el = a.el;
     var dw = desktop.clientWidth;
     var dh = desktop.clientHeight;
-    var expanded = a.kind === 'btc' || a.kind === 'runs' || a.kind === 'actions' || a.kind === 'cmd';
-    if (expanded) {
-      el.style.width = Math.max(300, dw - 16) + 'px';
-      el.style.height = Math.max(160, dh - 16) + 'px';
-      el.style.left = '8px';
-      el.style.top = '8px';
-      return;
-    }
-    var width = clamp(Number(el.dataset.w) || 900, 300, Math.max(300, dw - 16));
-    var n = openedCount % 6;
-    var left = clamp(112 + n * 28, 8, Math.max(8, dw - width - 8));
-    var top = clamp(10 + n * 28, 0, Math.max(0, dh - 120));
+    var width = clamp(Number(el.dataset.w) || DEFAULT_W, 300, Math.max(300, dw - 16));
+    var height = clamp(Number(el.dataset.h) || DEFAULT_H, 200, Math.max(200, dh - 16));
     el.style.width = width + 'px';
-    if (el.dataset.h) el.style.height = clamp(Number(el.dataset.h), 200, Math.max(200, dh - top - 4)) + 'px';
-    el.style.left = left + 'px';
-    el.style.top = top + 'px';
+    el.style.height = height + 'px';
+
+    var saved = a.dynamic ? null : loadWinPos()[a.kind];
+    var left;
+    var top;
+    if (saved) {
+      left = saved.x;
+      top = saved.y;
+    } else {
+      var n = openedCount % 6;
+      left = 112 + n * 28;
+      top = 10 + n * 28;
+    }
+    el.style.left = clamp(left, 60 - width, Math.max(0, dw - 60)) + 'px';
+    el.style.top = clamp(top, 0, Math.max(0, dh - 24)) + 'px';
   }
 
   function createTask(a) {
@@ -166,7 +185,7 @@
       a.minimized = false;
       a.el.hidden = false;
       place(a);
-      if (isMobile() || a.kind === 'btc' || a.kind === 'runs' || a.kind === 'actions' || a.kind === 'cmd') setMaximized(kind, true);
+      if (isMobile()) setMaximized(kind, true);
       createTask(a);
       loadFrame(a);
       if (kind === 'cmd' && window.Cmd) window.Cmd.init();
@@ -193,6 +212,7 @@
   function close(kind) {
     var a = apps[kind];
     if (!a || !a.opened) return;
+    if (!a.el.classList.contains('maximized')) saveWinPos(kind, parseFloat(a.el.style.left), parseFloat(a.el.style.top));
     a.opened = false;
     a.minimized = false;
     a.el.hidden = true;
@@ -339,6 +359,7 @@
         bar.removeEventListener('pointerup', end);
         bar.removeEventListener('pointercancel', end);
         try { bar.releasePointerCapture(pointer); } catch (err) { /* j.w. */ }
+        saveWinPos(a.kind, parseFloat(a.el.style.left), parseFloat(a.el.style.top));
       }
 
       bar.addEventListener('pointermove', move);
@@ -356,50 +377,6 @@
     $('[data-minimize]', a.el).addEventListener('click', function () { minimize(a.kind); });
     $('[data-maximize]', a.el).addEventListener('click', function () { toggleMaximize(a.kind); });
     $('[data-close]', a.el).addEventListener('click', function () { requestClose(a.kind); });
-    wireGrip(a);
-  }
-
-  /* --- zmiana rozmiaru okna (uchwyt w prawym dolnym rogu) ---------------- */
-
-  function wireGrip(a) {
-    var grip = document.createElement('div');
-    grip.className = 'window-grip';
-    grip.setAttribute('aria-hidden', 'true');
-    a.el.appendChild(grip);
-
-    grip.addEventListener('pointerdown', function (e) {
-      if (e.button !== 0 || a.el.classList.contains('maximized')) return;
-      focus(a.kind);
-      var startW = a.el.offsetWidth;
-      var startH = a.el.offsetHeight;
-      var sx = e.clientX;
-      var sy = e.clientY;
-      var area = desktop.getBoundingClientRect();
-      var left = parseFloat(a.el.style.left) || 0;
-      var top = parseFloat(a.el.style.top) || 0;
-      var pointer = e.pointerId;
-      try { grip.setPointerCapture(pointer); } catch (err) { /* stare przeglądarki */ }
-      document.body.classList.add('dragging');
-
-      function move(ev) {
-        if (ev.pointerId !== pointer) return;
-        a.el.style.width = clamp(startW + ev.clientX - sx, 300, Math.max(300, area.width - left)) + 'px';
-        a.el.style.height = clamp(startH + ev.clientY - sy, 160, Math.max(160, area.height - top)) + 'px';
-      }
-      function end(ev) {
-        if (ev.pointerId !== pointer) return;
-        document.body.classList.remove('dragging');
-        grip.removeEventListener('pointermove', move);
-        grip.removeEventListener('pointerup', end);
-        grip.removeEventListener('pointercancel', end);
-        try { grip.releasePointerCapture(pointer); } catch (err) { /* j.w. */ }
-      }
-      grip.addEventListener('pointermove', move);
-      grip.addEventListener('pointerup', end);
-      grip.addEventListener('pointercancel', end);
-      e.preventDefault();
-      e.stopPropagation();
-    });
   }
 
   /* Okno wypada poza ekran po zmianie rozmiaru przeglądarki – przywróć je w zasięg. */

@@ -552,7 +552,18 @@
     renderSelection();
   }
 
-  function garageSync(items, loaded) {
+  function parentOfKey(key) {
+    var id = key.slice(2).replace(/\/$/, '');
+    return id.slice(0, id.lastIndexOf('/') + 1);
+  }
+
+  function showGarageError(err) {
+    if (window.UI95 && window.UI95.message) {
+      window.UI95.message('Garage', '<p>' + window.UI95.esc(err && err.message || 'Nieznany błąd Garage.') + '</p>', 'ico-warning');
+    }
+  }
+
+  function garageSync(items, loaded, folder) {
     if (!desktop) return;
     var wanted = (items || []).map(function (item) {
       return {
@@ -576,10 +587,10 @@
       if (!el) { el = makeIcon(w); layer.appendChild(el); icons.push(el); }
       updateIcon(el, w);
     });
-    if (loaded) {
+    if (loaded && folder) {
       var pruned = false;
       Object.keys(pos).forEach(function (k) {
-        if (k.indexOf('g:') === 0 && !keys.has(k)) { delete pos[k]; pruned = true; }
+        if (k.indexOf('g:') === 0 && !keys.has(k) && parentOfKey(k) === folder) { delete pos[k]; pruned = true; }
       });
       if (pruned) save();
     }
@@ -595,7 +606,7 @@
     var D = drive();
     var item = itemOf(icon);
     if (item && item.garage && window.Garage) {
-      if (window.Garage.isFolder(item) && window.Desktop) window.Desktop.open('drive');
+      if (item.isFolder) window.Garage.openFolder(item).catch(showGarageError);
       else if (window.Notepad) window.Notepad.openGarage(item);
       return;
     }
@@ -704,7 +715,7 @@
     }
     Promise.all(D.collect(e.dataTransfer).map(function (entry) {
       if (!entry.plain) return Promise.resolve();
-      return window.Garage.uploadFile(entry.plain, 'pulpit/');
+      return window.Garage.uploadFile(entry.plain, window.Garage.currentFolder());
     }));
   }
 
@@ -761,11 +772,12 @@
       var G = window.Garage;
       if (!G) return;
       var mode = desktopClipboard.mode;
+      var target = G.currentFolder();
       var operations = desktopClipboard.items.map(function (item) {
-        return mode === 'cut' && G.moveItem ? G.moveItem(item, 'pulpit/') : G.copyItem ? G.copyItem(item, 'pulpit/') : Promise.resolve();
+        return mode === 'cut' && G.moveItem ? G.moveItem(item, target) : G.copyItem ? G.copyItem(item, target) : Promise.resolve();
       });
       desktopClipboard = null;
-      Promise.all(operations).then(function () { icons.forEach(function (icon) { icon.classList.remove('cut'); }); });
+      Promise.all(operations).then(function () { icons.forEach(function (icon) { icon.classList.remove('cut'); }); }).catch(showGarageError);
       return;
     }
     if (!navigator.clipboard || !navigator.clipboard.readText) return;
@@ -774,9 +786,9 @@
       var G = window.Garage;
       if (!G || !G.createText) return;
       var name = 'Wklejony tekst.txt';
-      G.createText(name, text, 'pulpit/').then(function (item) {
+      G.createText(name, text, G.currentFolder()).then(function (item) {
         if (item) window.dispatchEvent(new CustomEvent('garage-desktop-refresh'));
-      });
+      }).catch(showGarageError);
     }).catch(function () {});
   }
 
@@ -784,8 +796,8 @@
     var G = window.Garage;
     if (!G) return [{ label: 'Dokument tekstowy', run: function () { if (window.Notepad) window.Notepad.openNew(); } }];
     return [
-      { label: 'Folder', run: function () { pendingCell = targetCell; G.createFolder('Nowy folder', 'pulpit/').then(function () {}); } },
-      { label: 'Dokument tekstowy', run: function () { pendingCell = targetCell; G.createText('Nowy dokument tekstowy.txt', '', 'pulpit/').then(function (item) { if (window.Notepad) window.Notepad.openGarage(item); }); } }
+      { label: 'Folder', run: function () { pendingCell = targetCell; G.createFolder('Nowy folder', G.currentFolder()).catch(showGarageError); } },
+      { label: 'Dokument tekstowy', run: function () { pendingCell = targetCell; G.createText('Nowy dokument tekstowy.txt', '', G.currentFolder()).then(function (item) { if (window.Notepad) window.Notepad.openGarage(item); }).catch(showGarageError); } }
     ];
   }
 
@@ -824,7 +836,10 @@
     var clickCell = cellAt(e.clientX, e.clientY);
     selected = new Set();
     renderSelection();
-    window.UI95.contextMenu(e.clientX, e.clientY, [
+    var up = (window.Garage && window.Garage.canGoUp && window.Garage.canGoUp())
+      ? [{ label: 'Wyżej', run: function () { window.Garage.goUp().catch(showGarageError); } }, '-']
+      : [];
+    window.UI95.contextMenu(e.clientX, e.clientY, up.concat([
       { label: 'Kopiuj', shortcut: 'Ctrl+C', disabled: !selected.size, run: function () { copySelected('copy'); } },
       { label: 'Wytnij', shortcut: 'Ctrl+X', disabled: !selected.size, run: function () { copySelected('cut'); } },
       { label: 'Wklej', shortcut: 'Ctrl+V', disabled: !desktopClipboard, run: pasteDesktop },
@@ -833,7 +848,7 @@
       { label: 'Odśwież', run: function () { if (D && D.refreshAll) D.refreshAll(); } },
       '-',
       { label: 'Nowy', submenu: newMenu(clickCell) }
-    ]);
+    ]));
   }
 
   function wireIcon(icon) {
@@ -909,18 +924,18 @@
             console.warn('Nie udało się pobrać układu ikon:', err.message);
             return false;
           }).then(function () {
-            garageSync(items, true);
+            garageSync(items, true, detail.folder);
             remoteLayoutLoad = null;
           });
         }
         return;
       }
-      garageSync(items, !!detail.loaded);
+      garageSync(items, !!detail.loaded, detail.folder);
     });
     window.addEventListener('drive-desktop', function () { /* Gdrive jest osobnym oknem, nie pulpitem. */ });
     window.addEventListener('icon-custom-change', applyIcons);
     var G = window.Garage;
-    if (G) garageSync(G.items(), G.isUnlocked());
+    if (G) garageSync(G.items(), G.isUnlocked(), G.currentFolder ? G.currentFolder() : null);
 
       window.DesktopIcons = {
         ready: function () { return garageReadyPromise; }

@@ -14,7 +14,7 @@
   const TRASH_KEY = 'a.garage.trash';
   const RECYCLE_DAYS_KEY = 'a.recycle.days';
 
-  const state = { secret: null, usage: 0, usageLoaded: false, items: [], trail: [] };
+  const state = { secret: null, usage: 0, usageLoaded: false, items: [], trail: [], current: PREFIX };
   let activationPromise = null;
   async function garageFunction(payload) {
     const client = window.AAuth && window.AAuth.supabaseClient && window.AAuth.supabaseClient();
@@ -86,7 +86,13 @@
     if (!state.secret) throw new Error('Garage nie jest odblokowany. Zaloguj się do Supabase.');
     const contentType = extraHeaders && (extraHeaders['Content-Type'] || extraHeaders['content-type']);
     const signed = await garageFunction({ action: 'presign', method, key: keyName, contentType });
-    const response = await fetch(signed.url, { method, headers: signed.headers || {}, body: body == null ? undefined : body });
+    let response;
+    try {
+      response = await fetch(signed.url, { method, headers: signed.headers || {}, body: body == null ? undefined : body });
+    } catch (error) {
+      if (error instanceof TypeError) throw new Error('Przeglądarka nie może połączyć się z Garage (sprawdź CORS na bucketcie moj-bucket).');
+      throw error;
+    }
     if (!response.ok) throw new Error('Garage zwróciło błąd ' + response.status + ': ' + (await response.text().catch(() => '')));
     return response;
   }
@@ -321,11 +327,35 @@
     await refreshDesktop(parent);
   }
 
-  async function refreshDesktop(parent) {
-    const items = await list(parent || PREFIX);
+  /* Odświeża pulpit dla bieżącego folderu. Argument zachowany dla zgodności wywołań, nie jest używany. */
+  async function refreshDesktop() {
+    const folder = state.current;
+    const items = await list(folder);
+    if (folder !== state.current) return;
     state.items = items;
-    window.dispatchEvent(new CustomEvent('garage-desktop', { detail: { items, signedIn: !!state.secret, configured: true, loaded: true } }));
+    window.dispatchEvent(new CustomEvent('garage-desktop', { detail: { items, folder, signedIn: !!state.secret, configured: true, loaded: true } }));
     if (window.DesktopIcons && window.DesktopIcons.ready) await window.DesktopIcons.ready();
+  }
+
+  function currentFolder() { return state.current; }
+
+  function canGoUp() { return state.trail.length > 0; }
+
+  /* Wejście do folderu Garage (dwuklik) zamiast otwierania Dysku Google. */
+  async function openFolder(item) {
+    if (!item || !item.isFolder || !item.id) return false;
+    state.trail.push({ id: item.id, name: item.name });
+    state.current = item.id;
+    await refreshDesktop();
+    return true;
+  }
+
+  async function goUp() {
+    if (!state.trail.length) return false;
+    state.trail.pop();
+    state.current = state.trail.length ? state.trail[state.trail.length - 1].id : PREFIX;
+    await refreshDesktop();
+    return true;
   }
 
   async function unlock(password) {
@@ -448,6 +478,10 @@
     moveItem,
     removeItem,
     renameItem,
+    currentFolder,
+    canGoUp,
+    openFolder,
+    goUp,
     trashItems: loadTrash,
     trashDays: recycleDays,
     setTrashDays: setRecycleDays,
