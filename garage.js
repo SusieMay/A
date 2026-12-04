@@ -325,10 +325,27 @@
   }
 
   async function renameItem(item, name) {
-    const parent = item.id.slice(0, item.id.lastIndexOf('/') + 1);
-    const target = parent + name + (item.isFolder ? '/' : '');
-    await request('PUT', target, item.isFolder ? new Uint8Array() : await request('GET', item.id).then((r) => r.blob()), item.isFolder ? {} : { 'Content-Type': 'application/octet-stream' });
-    await request('DELETE', item.id);
+    // Klucz folderu kończy się na '/', więc rodzica liczymy bez niego.
+    const parent = item.id.replace(/\/$/, '').replace(/[^/]*$/, '');
+    const safeName = name.replace(/\//g, '_');
+    const target = parent + safeName + (item.isFolder ? '/' : '');
+    if (target === item.id) return;
+    if (item.isFolder) {
+      await request('PUT', target, new Uint8Array(), { 'Content-Type': 'application/octet-stream' });
+      const parts = await collectItemParts(item);
+      for (const part of parts) {
+        if (part === item || part.isFolder) continue;
+        await moveObject(part.id, target + part.id.slice(item.id.length));
+      }
+      // Puste podfoldery są znacznikami – trzeba je odtworzyć pod nową nazwą i usunąć stare.
+      for (const part of parts) {
+        if (part === item || !part.isFolder) continue;
+        await request('PUT', target + part.id.slice(item.id.length), new Uint8Array(), { 'Content-Type': 'application/octet-stream' });
+      }
+      for (const part of parts.filter((p) => p.isFolder).reverse()) await request('DELETE', part.id);
+    } else {
+      await moveObject(item.id, target);
+    }
     await refreshDesktop(parent);
   }
 
